@@ -27,6 +27,7 @@ jobs:
 
       - name: Install dependencies and sync Android
         run: |
+          set -e
           npm install
 
           if [ ! -d "android" ]; then
@@ -35,27 +36,60 @@ jobs:
 
           npx cap sync android
 
-      - name: Replace Android App Icons
+      - name: Prepare App Icon
+        env:
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           set -e
 
           sudo apt-get update -qq
           sudo apt-get install -y -qq imagemagick
 
-          SRC="assets/1797236455632.jpg"
+          ICON_NAME="1797236455632.jpg"
+          SRC=""
 
-          if [ ! -f "$SRC" ]; then
-            echo "ERROR: App icon not found: $SRC"
-            exit 1
+          echo "Searching for app icon..."
+
+          # Search the entire repository, ignoring filename case
+          SRC=$(find . -type f \
+            -iname "$ICON_NAME" \
+            -not -path "./.git/*" \
+            -not -path "./node_modules/*" \
+            -print -quit)
+
+          # Download from GitHub if the file is not found locally
+          if [ -z "$SRC" ]; then
+            echo "Local icon not found. Trying GitHub download..."
+
+            mkdir -p assets
+
+            ICON_URL="https://raw.githubusercontent.com/${REPOSITORY}/${BRANCH}/assets/${ICON_NAME}"
+
+            if curl -fL --retry 3 --retry-all-errors \
+              "$ICON_URL" \
+              -o "assets/${ICON_NAME}"; then
+              SRC="assets/${ICON_NAME}"
+            else
+              echo "ERROR: Icon could not be found locally or downloaded."
+              echo "Check that the image exists in assets on the current branch."
+              exit 1
+            fi
           fi
+
+          echo "Using icon: $SRC"
+
+          # Verify image
+          identify "$SRC"
 
           RES_DIR="android/app/src/main/res"
 
-          mkdir -p "$RES_DIR"
+          if [ ! -d "$RES_DIR" ]; then
+            echo "ERROR: Android resources directory does not exist."
+            exit 1
+          fi
 
-          echo "Using app icon: $SRC"
-
-          # Legacy launcher icon sizes
+          # Standard and round launcher icons
           declare -A SIZES=(
             ["mipmap-mdpi"]=48
             ["mipmap-hdpi"]=72
@@ -66,27 +100,22 @@ jobs:
 
           for folder in "${!SIZES[@]}"; do
             px="${SIZES[$folder]}"
-
             mkdir -p "$RES_DIR/$folder"
 
-            # Standard launcher icon
-            convert "$SRC" \
-              -auto-orient \
+            convert "$SRC" -auto-orient \
               -thumbnail "${px}x${px}^" \
               -gravity center \
               -extent "${px}x${px}" \
               "$RES_DIR/$folder/ic_launcher.png"
 
-            # Round launcher icon
-            convert "$SRC" \
-              -auto-orient \
+            convert "$SRC" -auto-orient \
               -thumbnail "${px}x${px}^" \
               -gravity center \
               -extent "${px}x${px}" \
               "$RES_DIR/$folder/ic_launcher_round.png"
           done
 
-          # Adaptive foreground sizes
+          # Adaptive icon foreground
           declare -A FG_SIZES=(
             ["mipmap-mdpi"]=108
             ["mipmap-hdpi"]=162
@@ -99,8 +128,7 @@ jobs:
             px="${FG_SIZES[$folder]}"
             safe=$((px * 68 / 100))
 
-            convert "$SRC" \
-              -auto-orient \
+            convert "$SRC" -auto-orient \
               -thumbnail "${safe}x${safe}" \
               -gravity center \
               -background none \
@@ -108,7 +136,7 @@ jobs:
               "$RES_DIR/$folder/ic_launcher_foreground.png"
           done
 
-          # Adaptive icon background color
+          # Adaptive icon background
           mkdir -p "$RES_DIR/values"
 
           cat > "$RES_DIR/values/ic_launcher_background.xml" <<'EOF'
@@ -118,7 +146,7 @@ jobs:
           </resources>
           EOF
 
-          # Adaptive icon XML
+          # Adaptive icon definitions
           mkdir -p "$RES_DIR/mipmap-anydpi-v26"
 
           cat > "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
@@ -137,13 +165,26 @@ jobs:
           </adaptive-icon>
           EOF
 
-          echo "SUCCESS: All launcher icons generated."
+          echo "SUCCESS: App icons generated."
 
       - name: Build Debug APK
         run: |
+          set -e
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -s "$APK" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          ls -lh "$APK"
+          echo "SUCCESS: APK verified."
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
