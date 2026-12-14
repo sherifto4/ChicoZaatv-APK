@@ -1,4 +1,3 @@
-
 name: Build ChicoZaa Android APK
 
 on:
@@ -30,22 +29,13 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
-        run: |
-          npm install
+        run: npm install
 
       - name: Prepare Capacitor Android
         run: |
           set -e
-
-          test -f capacitor.config.json || {
-            echo "ERROR: capacitor.config.json is missing"
-            exit 1
-          }
-
-          test -f package.json || {
-            echo "ERROR: package.json is missing"
-            exit 1
-          }
+          test -f capacitor.config.json
+          test -f package.json
 
           if [ ! -d android ]; then
             npx cap add android
@@ -58,90 +48,63 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y imagemagick
 
-      - name: Generate Android App Icons
+      - name: Generate ChicoZaa icons without white background
         run: |
           set -e
 
-          echo "Searching for ChicoZaa icon..."
-
-          SRC=$(find . \
-            -type f \
-            -iname "chicozaa-icon.jpg" \
+          SRC=$(find . -type f -iname "chicozaa-icon.jpg" \
             -not -path "./.git/*" \
             -not -path "./node_modules/*" \
             -print -quit)
 
           if [ -z "$SRC" ]; then
             echo "ERROR: chicozaa-icon.jpg was not found."
-            echo "Upload the image to the main project folder."
-            echo "Available image files:"
-            find . -type f \( \
-              -iname "*.jpg" -o \
-              -iname "*.jpeg" -o \
-              -iname "*.png" -o \
-              -iname "*.webp" \
-            \) -not -path "./node_modules/*" \
-              -not -path "./.git/*"
             exit 1
           fi
-
-          echo "Icon found: $SRC"
 
           identify "$SRC"
 
           RES="android/app/src/main/res"
-
-          mkdir -p "$RES/values"
-          mkdir -p "$RES/mipmap-anydpi-v26"
+          mkdir -p "$RES/values" "$RES/mipmap-anydpi-v26"
 
           # Standard launcher icons
           for item in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
             set -- $item
             density="$1"
             size="$2"
-
             mkdir -p "$RES/mipmap-$density"
 
-            convert "$SRC" \
-              -auto-orient \
+            convert "$SRC" -auto-orient \
               -thumbnail "${size}x${size}^" \
-              -gravity center \
-              -extent "${size}x${size}" \
+              -gravity center -extent "${size}x${size}" \
               "$RES/mipmap-$density/ic_launcher.png"
 
-            convert "$SRC" \
-              -auto-orient \
-              -thumbnail "${size}x${size}^" \
-              -gravity center \
-              -extent "${size}x${size}" \
+            cp "$RES/mipmap-$density/ic_launcher.png" \
               "$RES/mipmap-$density/ic_launcher_round.png"
           done
 
-          # Adaptive foreground icons
+          # Adaptive icon foreground. The surrounding area is transparent.
           for item in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
             set -- $item
             density="$1"
             size="$2"
-            safe=$((size * 60 / 100))
+            safe=$((size * 62 / 100))
 
-            convert "$SRC" \
-              -auto-orient \
+            convert "$SRC" -auto-orient \
               -thumbnail "${safe}x${safe}" \
-              -gravity center \
-              -background none \
+              -gravity center -background none \
               -extent "${size}x${size}" \
               "$RES/mipmap-$density/ic_launcher_foreground.png"
           done
 
-          # Adaptive background
+          # Dark adaptive background: never white.
           cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <color name="ic_launcher_background">#FFFFFF</color>
+              <color name="ic_launcher_background">#000000</color>
           </resources>
           EOF
 
-          # Adaptive launcher icon
           cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -150,33 +113,64 @@ jobs:
           </adaptive-icon>
           EOF
 
-          cat > "$RES/mipmap-anydpi-v26/ic_launcher_round.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_background"/>
-              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
-          </adaptive-icon>
-          EOF
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" \
+             "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
 
-          echo "SUCCESS: ChicoZaa icons generated."
-
-      - name: Configure Android Manifest
+      - name: Remove Capacitor default splash logo
         run: |
           set -e
 
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          RES="android/app/src/main/res"
+          mkdir -p "$RES/drawable" "$RES/values-v31"
 
-          if [ ! -f "$MANIFEST" ]; then
-            echo "ERROR: AndroidManifest.xml not found"
-            exit 1
+          # Fully transparent drawable used instead of the Capacitor logo.
+          cat > "$RES/drawable/chicozaa_splash_transparent.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="1dp"
+              android:height="1dp"
+              android:viewportWidth="1"
+              android:viewportHeight="1">
+              <path
+                  android:fillColor="#00000000"
+                  android:pathData="M0,0h1v1h-1z"/>
+          </vector>
+          EOF
+
+          # Android 12+: black splash background with no logo/icon.
+          cat > "$RES/values-v31/styles.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme.NoActionBarLaunch">
+                  <item name="android:windowSplashScreenBackground">#000000</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/chicozaa_splash_transparent</item>
+                  <item name="android:windowSplashScreenIconBackgroundColor">#000000</item>
+              </style>
+          </resources>
+          EOF
+
+          # Older Android launch background: solid black, no default artwork.
+          cat > "$RES/drawable/launch_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@android:color/black"/>
+          </layer-list>
+          EOF
+
+          # Also replace the drawable commonly used by Capacitor launch themes.
+          cp "$RES/drawable/launch_background.xml" "$RES/drawable/splash.xml"
+
+          # Replace common splash background color references if present.
+          if [ -f "$RES/values/colors.xml" ]; then
+            sed -i 's/#ffffff/#000000/Ig; s/#fff/#000000/Ig' "$RES/values/colors.xml"
           fi
 
-          echo "Checking launcher icon configuration..."
-
-          grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST" || {
-            echo "ERROR: Android manifest does not reference ic_launcher"
-            exit 1
-          }
+      - name: Verify launcher icon configuration
+        run: |
+          set -e
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          test -f "$MANIFEST"
+          grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST"
 
       - name: Build Debug APK
         run: |
@@ -188,13 +182,7 @@ jobs:
       - name: Verify APK
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -s "$APK" ]; then
-            echo "ERROR: APK was not generated"
-            exit 1
-          fi
-
-          echo "APK successfully generated:"
+          test -s "$APK"
           ls -lh "$APK"
 
       - name: Upload APK
