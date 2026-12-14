@@ -30,21 +30,22 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          npm install
 
       - name: Prepare Capacitor Android
         run: |
           set -e
 
-          if [ ! -f capacitor.config.json ]; then
-            echo "ERROR: capacitor.config.json not found"
+          test -f capacitor.config.json || {
+            echo "ERROR: capacitor.config.json is missing"
             exit 1
-          fi
+          }
 
-          if [ ! -d www ]; then
-            echo "ERROR: www directory not found"
+          test -f package.json || {
+            echo "ERROR: package.json is missing"
             exit 1
-          fi
+          }
 
           if [ ! -d android ]; then
             npx cap add android
@@ -61,16 +62,34 @@ jobs:
         run: |
           set -e
 
-          SRC="chicozaa-icon.jpg"
-          RES="android/app/src/main/res"
+          echo "Searching for ChicoZaa icon..."
 
-          if [ ! -f "$SRC" ]; then
-            echo "ERROR: Icon not found: $SRC"
-            find . -maxdepth 3 -type f
+          SRC=$(find . \
+            -type f \
+            -iname "chicozaa-icon.jpg" \
+            -not -path "./.git/*" \
+            -not -path "./node_modules/*" \
+            -print -quit)
+
+          if [ -z "$SRC" ]; then
+            echo "ERROR: chicozaa-icon.jpg was not found."
+            echo "Upload the image to the main project folder."
+            echo "Available image files:"
+            find . -type f \( \
+              -iname "*.jpg" -o \
+              -iname "*.jpeg" -o \
+              -iname "*.png" -o \
+              -iname "*.webp" \
+            \) -not -path "./node_modules/*" \
+              -not -path "./.git/*"
             exit 1
           fi
 
+          echo "Icon found: $SRC"
+
           identify "$SRC"
+
+          RES="android/app/src/main/res"
 
           mkdir -p "$RES/values"
           mkdir -p "$RES/mipmap-anydpi-v26"
@@ -103,7 +122,6 @@ jobs:
             set -- $item
             density="$1"
             size="$2"
-
             safe=$((size * 60 / 100))
 
             convert "$SRC" \
@@ -115,7 +133,7 @@ jobs:
               "$RES/mipmap-$density/ic_launcher_foreground.png"
           done
 
-          # Adaptive icon background
+          # Adaptive background
           cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
@@ -123,7 +141,7 @@ jobs:
           </resources>
           EOF
 
-          # Adaptive icon XML
+          # Adaptive launcher icon
           cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -140,9 +158,9 @@ jobs:
           </adaptive-icon>
           EOF
 
-          echo "App icons generated successfully"
+          echo "SUCCESS: ChicoZaa icons generated."
 
-      - name: Verify Android Manifest
+      - name: Configure Android Manifest
         run: |
           set -e
 
@@ -153,11 +171,12 @@ jobs:
             exit 1
           fi
 
-          if ! grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST"; then
+          echo "Checking launcher icon configuration..."
+
+          grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST" || {
             echo "ERROR: Android manifest does not reference ic_launcher"
-            echo "Update the application icon reference before building."
             exit 1
-          fi
+          }
 
       - name: Build Debug APK
         run: |
@@ -175,6 +194,7 @@ jobs:
             exit 1
           fi
 
+          echo "APK successfully generated:"
           ls -lh "$APK"
 
       - name: Upload APK
