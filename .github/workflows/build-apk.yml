@@ -61,7 +61,7 @@ jobs:
         run: |
           set -e
 
-          SRC="assets/1797236455632.jpg"
+          SRC="chicozaa-icon.jpg"
           RES="android/app/src/main/res"
 
           if [ ! -f "$SRC" ]; then
