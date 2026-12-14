@@ -30,10 +30,51 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Generate App Icon
+      - name: Replace App Icon From Assets
         run: |
-          if [ -f "1797236455632.jpg" ]; then mv 1797236455632.jpg icon.png; fi
-          npx @capacitor/assets generate --android --iconBackgroundColor '#111111' --iconBackgroundColorDark '#111111'
+          python3 -c '
+          import os, glob
+          from PIL import Image
+
+          candidates = []
+          for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
+              candidates.extend(glob.glob(os.path.join("assets", ext)))
+              candidates.extend(glob.glob(os.path.join("assets", ext.upper())))
+
+          if not candidates:
+              raise FileNotFoundError("No icon image found inside assets/!")
+
+          src = sorted(candidates)[0]
+          print("Using icon source:", src)
+          img = Image.open(src).convert("RGBA")
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          res_dir = "android/app/src/main/res"
+          for folder, px in sizes.items():
+              target_dir = os.path.join(res_dir, folder)
+              os.makedirs(target_dir, exist_ok=True)
+              resized = img.resize((px, px), Image.Resampling.LANCZOS)
+              for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                  resized.save(os.path.join(target_dir, name), format="PNG")
+
+          fg_dir = os.path.join(res_dir, "mipmap-xxxhdpi")
+          os.makedirs(fg_dir, exist_ok=True)
+          img.resize((432, 432), Image.Resampling.LANCZOS).save(
+              os.path.join(fg_dir, "ic_launcher_foreground.png"), format="PNG"
+          )
+
+          for p in glob.glob(os.path.join(res_dir, "mipmap-*", "*.webp")):
+              os.remove(p)
+
+          print("SUCCESS: Replaced all Android launcher icons from", src)
+          '
 
       - name: Build Debug APK
         run: |
