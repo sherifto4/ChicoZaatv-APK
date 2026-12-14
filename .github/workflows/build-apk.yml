@@ -1,1 +1,186 @@
 
+name: Build ChicoZaa Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prepare Capacitor Android
+        run: |
+          set -e
+
+          if [ ! -f capacitor.config.json ]; then
+            echo "ERROR: capacitor.config.json not found"
+            exit 1
+          fi
+
+          if [ ! -d www ]; then
+            echo "ERROR: www directory not found"
+            exit 1
+          fi
+
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+          npx cap sync android
+
+      - name: Install ImageMagick
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick
+
+      - name: Generate Android App Icons
+        run: |
+          set -e
+
+          SRC="assets/1797236455632.jpg"
+          RES="android/app/src/main/res"
+
+          if [ ! -f "$SRC" ]; then
+            echo "ERROR: Icon not found: $SRC"
+            find . -maxdepth 3 -type f
+            exit 1
+          fi
+
+          identify "$SRC"
+
+          mkdir -p "$RES/values"
+          mkdir -p "$RES/mipmap-anydpi-v26"
+
+          # Standard launcher icons
+          for item in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $item
+            density="$1"
+            size="$2"
+
+            mkdir -p "$RES/mipmap-$density"
+
+            convert "$SRC" \
+              -auto-orient \
+              -thumbnail "${size}x${size}^" \
+              -gravity center \
+              -extent "${size}x${size}" \
+              "$RES/mipmap-$density/ic_launcher.png"
+
+            convert "$SRC" \
+              -auto-orient \
+              -thumbnail "${size}x${size}^" \
+              -gravity center \
+              -extent "${size}x${size}" \
+              "$RES/mipmap-$density/ic_launcher_round.png"
+          done
+
+          # Adaptive foreground icons
+          for item in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
+            set -- $item
+            density="$1"
+            size="$2"
+
+            safe=$((size * 60 / 100))
+
+            convert "$SRC" \
+              -auto-orient \
+              -thumbnail "${safe}x${safe}" \
+              -gravity center \
+              -background none \
+              -extent "${size}x${size}" \
+              "$RES/mipmap-$density/ic_launcher_foreground.png"
+          done
+
+          # Adaptive icon background
+          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#FFFFFF</color>
+          </resources>
+          EOF
+
+          # Adaptive icon XML
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher_round.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          echo "App icons generated successfully"
+
+      - name: Verify Android Manifest
+        run: |
+          set -e
+
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+
+          if [ ! -f "$MANIFEST" ]; then
+            echo "ERROR: AndroidManifest.xml not found"
+            exit 1
+          fi
+
+          if ! grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST"; then
+            echo "ERROR: Android manifest does not reference ic_launcher"
+            echo "Update the application icon reference before building."
+            exit 1
+          fi
+
+      - name: Build Debug APK
+        run: |
+          set -e
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Verify APK
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -s "$APK" ]; then
+            echo "ERROR: APK was not generated"
+            exit 1
+          fi
+
+          ls -lh "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChicoZaa-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
