@@ -1,46 +1,77 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install dependencies and add Android
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
       - name: Replace App Icon From Assets
         run: |
-          pip install --quiet Pillow
-          python3 -c '
-          import os, glob
-          from PIL import Image
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
 
-          candidates = []
-          for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
-              candidates.extend(glob.glob(os.path.join("assets", ext)))
-              candidates.extend(glob.glob(os.path.join("assets", ext.upper())))
+          SRC=$(find assets -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | sort | head -n 1)
 
-          if not candidates:
-              raise FileNotFoundError("No icon image found inside assets/!")
+          if [ -z "$SRC" ]; then
+            echo "ERROR: No icon image found inside assets/!"
+            exit 1
+          fi
 
-          src = sorted(candidates)[0]
-          print("Using icon source:", src)
-          img = Image.open(src).convert("RGBA")
+          echo "Using icon source: $SRC"
+          RES_DIR="android/app/src/main/res"
+          rm -f "$RES_DIR"/mipmap-*/*.webp
 
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-
-          res_dir = "android/app/src/main/res"
-          for folder, px in sizes.items():
-              target_dir = os.path.join(res_dir, folder)
-              os.makedirs(target_dir, exist_ok=True)
-              resized = img.resize((px, px), Image.Resampling.LANCZOS)
-              for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
-                  resized.save(os.path.join(target_dir, name), format="PNG")
-
-          fg_dir = os.path.join(res_dir, "mipmap-xxxhdpi")
-          os.makedirs(fg_dir, exist_ok=True)
-          img.resize((432, 432), Image.Resampling.LANCZOS).save(
-              os.path.join(fg_dir, "ic_launcher_foreground.png"), format="PNG"
+          declare -A SIZES=(
+            ["mipmap-mdpi"]=48
+            ["mipmap-hdpi"]=72
+            ["mipmap-xhdpi"]=96
+            ["mipmap-xxhdpi"]=144
+            ["mipmap-xxxhdpi"]=192
           )
 
-          for p in glob.glob(os.path.join(res_dir, "mipmap-*", "*.webp")):
-              os.remove(p)
+          for folder in "${!SIZES[@]}"; do
+            px="${SIZES[$folder]}"
+            mkdir -p "$RES_DIR/$folder"
+            convert "$SRC" -resize "${px}x${px}!" "$RES_DIR/$folder/ic_launcher.png"
+            convert "$SRC" -resize "${px}x${px}!" "$RES_DIR/$folder/ic_launcher_round.png"
+            convert "$SRC" -resize "${px}x${px}!" "$RES_DIR/$folder/ic_launcher_foreground.png"
+          done
 
-          print("SUCCESS: Replaced all Android launcher icons from", src)
-          '
+          convert "$SRC" -resize "432x432!" "$RES_DIR/mipmap-xxxhdpi/ic_launcher_foreground.png"
+          echo "SUCCESS: Replaced all Android launcher icons from $SRC"
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChicoZaa-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
