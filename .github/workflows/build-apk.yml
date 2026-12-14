@@ -1,9 +1,10 @@
+
 name: Build Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
 
 jobs:
   build:
@@ -24,34 +25,37 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Install dependencies and add Android
+      - name: Install dependencies and sync Android
         run: |
           npm install
-          npx cap add android
+
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
           npx cap sync android
 
-      - name: Replace App Icon From Assets
+      - name: Replace Android App Icons
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          set -e
 
-          SRC=""
-          if [ -d "assets" ]; then
-            SRC=$(find assets -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | sort | head -n 1)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+
+          SRC="assets/1797236455632.jpg"
+
+          if [ ! -f "$SRC" ]; then
+            echo "ERROR: App icon not found: $SRC"
+            exit 1
           fi
 
-          if [ -z "$SRC" ]; then
-            SRC=$(find . -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | sort | head -n 1)
-          fi
-
-          if [ -z "$SRC" ]; then
-            echo "WARNING: No icon image found in assets/ or root. Skipping icon replacement."
-            exit 0
-          fi
-
-          echo "Using icon source: $SRC"
           RES_DIR="android/app/src/main/res"
-          rm -f "$RES_DIR"/mipmap-*/*.webp
 
+          mkdir -p "$RES_DIR"
+
+          echo "Using app icon: $SRC"
+
+          # Legacy launcher icon sizes
           declare -A SIZES=(
             ["mipmap-mdpi"]=48
             ["mipmap-hdpi"]=72
@@ -62,14 +66,78 @@ jobs:
 
           for folder in "${!SIZES[@]}"; do
             px="${SIZES[$folder]}"
+
             mkdir -p "$RES_DIR/$folder"
-            convert "$SRC" -resize "${px}x${px}!" "$RES_DIR/$folder/ic_launcher.png"
-            convert "$SRC" -resize "${px}x${px}!" "$RES_DIR/$folder/ic_launcher_round.png"
-            convert "$SRC" -resize "${px}x${px}!" "$RES_DIR/$folder/ic_launcher_foreground.png"
+
+            # Standard launcher icon
+            convert "$SRC" \
+              -auto-orient \
+              -thumbnail "${px}x${px}^" \
+              -gravity center \
+              -extent "${px}x${px}" \
+              "$RES_DIR/$folder/ic_launcher.png"
+
+            # Round launcher icon
+            convert "$SRC" \
+              -auto-orient \
+              -thumbnail "${px}x${px}^" \
+              -gravity center \
+              -extent "${px}x${px}" \
+              "$RES_DIR/$folder/ic_launcher_round.png"
           done
 
-          convert "$SRC" -resize "432x432!" "$RES_DIR/mipmap-xxxhdpi/ic_launcher_foreground.png"
-          echo "SUCCESS: Replaced all Android launcher icons from $SRC"
+          # Adaptive foreground sizes
+          declare -A FG_SIZES=(
+            ["mipmap-mdpi"]=108
+            ["mipmap-hdpi"]=162
+            ["mipmap-xhdpi"]=216
+            ["mipmap-xxhdpi"]=324
+            ["mipmap-xxxhdpi"]=432
+          )
+
+          for folder in "${!FG_SIZES[@]}"; do
+            px="${FG_SIZES[$folder]}"
+            safe=$((px * 68 / 100))
+
+            convert "$SRC" \
+              -auto-orient \
+              -thumbnail "${safe}x${safe}" \
+              -gravity center \
+              -background none \
+              -extent "${px}x${px}" \
+              "$RES_DIR/$folder/ic_launcher_foreground.png"
+          done
+
+          # Adaptive icon background color
+          mkdir -p "$RES_DIR/values"
+
+          cat > "$RES_DIR/values/ic_launcher_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#FFFFFF</color>
+          </resources>
+          EOF
+
+          # Adaptive icon XML
+          mkdir -p "$RES_DIR/mipmap-anydpi-v26"
+
+          cat > "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cat > "$RES_DIR/mipmap-anydpi-v26/ic_launcher_round.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          echo "SUCCESS: All launcher icons generated."
 
       - name: Build Debug APK
         run: |
@@ -82,3 +150,4 @@ jobs:
         with:
           name: ChicoZaa-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
