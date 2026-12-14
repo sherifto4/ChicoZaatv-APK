@@ -45,6 +45,17 @@ jobs:
 
       - name: Install ImageMagick
         run: |
+          set -e
+
+          # Disable only Microsoft package source files on this temporary runner.
+          # Do not touch Ubuntu's main package source list.
+          while IFS= read -r -d '' source; do
+            if grep -q "packages.microsoft.com" "$source"; then
+              echo "Disabling broken Microsoft apt source: $source"
+              sudo rm -f "$source"
+            fi
+          done < <(sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -print0)
+
           sudo apt-get update -qq
           sudo apt-get install -y imagemagick
 
@@ -157,10 +168,8 @@ jobs:
           </layer-list>
           EOF
 
-          # Also replace the drawable commonly used by Capacitor launch themes.
           cp "$RES/drawable/launch_background.xml" "$RES/drawable/splash.xml"
 
-          # Replace common splash background color references if present.
           if [ -f "$RES/values/colors.xml" ]; then
             sed -i 's/#ffffff/#000000/Ig; s/#fff/#000000/Ig' "$RES/values/colors.xml"
           fi
