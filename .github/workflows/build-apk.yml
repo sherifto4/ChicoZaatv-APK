@@ -34,11 +34,18 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
 
-          SRC=$(find assets -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | sort | head -n 1)
+          SRC=""
+          if [ -d "assets" ]; then
+            SRC=$(find assets -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | sort | head -n 1)
+          fi
 
           if [ -z "$SRC" ]; then
-            echo "ERROR: No icon image found inside assets/!"
-            exit 1
+            SRC=$(find . -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | sort | head -n 1)
+          fi
+
+          if [ -z "$SRC" ]; then
+            echo "WARNING: No icon image found in assets/ or root. Skipping icon replacement."
+            exit 0
           fi
 
           echo "Using icon source: $SRC"
