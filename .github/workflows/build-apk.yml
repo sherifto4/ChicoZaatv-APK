@@ -168,7 +168,6 @@ jobs:
           </layer-list>
           EOF
 
-          cp "$RES/drawable/launch_background.xml" "$RES/drawable/splash.xml"
 
           if [ -f "$RES/values/colors.xml" ]; then
             sed -i 's/#ffffff/#000000/Ig; s/#fff/#000000/Ig' "$RES/values/colors.xml"
