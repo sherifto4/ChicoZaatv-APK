@@ -28,24 +28,6 @@ if html.count(embed_marker) != 1:
     raise SystemExit("Could not safely identify the original Embed section.")
 
 native_hook = """            try {
-                // Try TDM first for direct video/stream URLs.
-                if (
-                    kind !== 'embed' &&
-                    window.ChicoZaaNativePlayer &&
-                    typeof window.ChicoZaaNativePlayer.openInTdm === 'function'
-                ) {
-                    try {
-                        await window.ChicoZaaNativePlayer.openInTdm(url);
-                        hideSpinner();
-                        return;
-                    } catch (tdmError) {
-                        console.warn(
-                            'TDM handoff unavailable; using the built-in player:',
-                            tdmError
-                        );
-                    }
-                }
-
                 // Keep the web player hidden while the native player starts.
                 if (
                     kind !== 'embed' &&
