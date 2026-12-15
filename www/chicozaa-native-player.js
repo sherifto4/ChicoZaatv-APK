@@ -33,6 +33,14 @@
             return !/\.(?:html?|xhtml)$/i.test(parsed.pathname);
         } catch (_error) { return false; }
     }
+    async function openInTdm(url) {
+        const plugin = getPlugin();
+        if (!plugin || typeof plugin.openInTdm !== 'function') {
+            throw new Error('خدمة الربط مع TDM غير متاحة');
+        }
+        await plugin.openInTdm({ url: String(url) });
+        return true;
+    }
     async function open(url, kind) {
         const plugin = getPlugin();
         if (!plugin || typeof plugin.open !== 'function') {
@@ -41,5 +49,5 @@
         await plugin.open({ url: String(url), kind: String(kind || 'file') });
         return true;
     }
-    window.ChicoZaaNativePlayer = Object.freeze({ canPlay: canPlay, open: open });
+    window.ChicoZaaNativePlayer = Object.freeze({ canPlay: canPlay, open: open, openInTdm: openInTdm });
 })(window);
