@@ -45,6 +45,7 @@ class ChicoZaaPlayerActivity : Activity() {
     private lateinit var timeLabel: TextView
     private lateinit var playButton: TextView
     private lateinit var lockButton: TextView
+    private lateinit var centerControls: LinearLayout
     private lateinit var root: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
     private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -285,11 +286,19 @@ class ChicoZaaPlayerActivity : Activity() {
         }
         infoRow.addView(timeLabel)
         infoRow.addView(speedButton)
-        infoRow.addView(lockButton)
         controls.addView(infoRow)
         root.addView(controls, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
 
-        val centerRow = LinearLayout(this).apply {
+        lockButton = makeButton("🔓", 17).apply {
+            setOnClickListener {
+                locked = !locked
+                text = if (locked) "🔒" else "🔓"
+                setControlsVisible(!locked)
+            }
+        }
+        root.addView(lockButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL))
+
+        centerControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -307,7 +316,7 @@ class ChicoZaaPlayerActivity : Activity() {
         centerRow.addView(rewind)
         centerRow.addView(playButton)
         centerRow.addView(forward)
-        root.addView(centerRow, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        root.addView(centerControls, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
         setContentView(root)
         setControlsVisible(true)
@@ -488,6 +497,7 @@ class ChicoZaaPlayerActivity : Activity() {
         if (::controls.isInitialized) controls.visibility = if (visible && !locked) View.VISIBLE else View.GONE
         if (::topBar.isInitialized) topBar.visibility = if (visible && !locked) View.VISIBLE else View.GONE
         if (::lockButton.isInitialized) lockButton.visibility = if (visible || locked) View.VISIBLE else View.GONE
+        if (::centerControls.isInitialized) centerControls.visibility = if (visible && !locked) View.VISIBLE else View.GONE
         if (visible && !locked) scheduleHide() else handler.removeCallbacks(hideControls)
     }
 
