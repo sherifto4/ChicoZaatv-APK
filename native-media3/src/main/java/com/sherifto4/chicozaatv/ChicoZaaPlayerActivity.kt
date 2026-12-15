@@ -168,7 +168,7 @@ class ChicoZaaPlayerActivity : Activity() {
         }
         val settings = makeButton("⚙", 25)
         settings.setOnClickListener { showSettingsMenu(settings) }
-        top.addView(back); top.addView(title); top.addView(settings)
+        topBar.addView(back); topBar.addView(title); topBar.addView(settings)
         root.addView(topBar, FrameLayout.LayoutParams(-1, dp(58), Gravity.TOP))
 
         controls = LinearLayout(this).apply {
