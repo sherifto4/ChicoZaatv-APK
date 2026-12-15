@@ -1,4 +1,3 @@
-
 name: Build ChicoZaa Android APK
 
 on:
@@ -6,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - native-player-universal-support
 
 permissions:
   contents: read
