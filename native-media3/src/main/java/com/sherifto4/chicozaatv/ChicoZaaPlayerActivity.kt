@@ -277,13 +277,6 @@ class ChicoZaaPlayerActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
         val speedButton = makeButton("1×", 16).apply { setOnClickListener { showSpeedMenu(this) } }
-        lockButton = makeButton("🔓", 17).apply {
-            setOnClickListener {
-                locked = !locked
-                text = if (locked) "🔒" else "🔓"
-                setControlsVisible(!locked)
-            }
-        }
         infoRow.addView(timeLabel)
         infoRow.addView(speedButton)
         controls.addView(infoRow)
