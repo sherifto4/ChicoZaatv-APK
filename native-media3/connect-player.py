@@ -28,34 +28,14 @@ if html.count(embed_marker) != 1:
     raise SystemExit("Could not safely identify the original Embed section.")
 
 native_hook = """            try {
-                // Send direct video/stream URLs to TDM, matching its documented
-                // Android share-link integration. Embed URLs remain in ChicoZaa.
-                if (
-                    kind !== 'embed' &&
-                    window.ChicoZaaNativePlayer &&
-                    typeof window.ChicoZaaNativePlayer.openInTdm === 'function'
-                ) {
-                    try {
-                        await window.ChicoZaaNativePlayer.openInTdm(url);
-                        hideSpinner();
-                        return;
-                    } catch (tdmError) {
-                        console.warn(
-                            'TDM handoff unavailable; using the built-in player:',
-                            tdmError
-                        );
-                    }
-                }
-
-                // Keep the web player hidden while the native player starts.
+                // Direct media links use ChicoZaa's own Media3 player.
+                // Never launch an external app or expose the legacy HTML controls.
                 if (
                     kind !== 'embed' &&
                     window.ChicoZaaNativePlayer &&
                     window.ChicoZaaNativePlayer.canPlay(url, kind)
                 ) {
-                    const previousVideoDisplay = videoElement.style.display;
                     const plyrRoot = playerContainer.querySelector('.plyr');
-                    const previousPlyrDisplay = plyrRoot ? plyrRoot.style.display : '';
                     videoElement.style.display = 'none';
                     if (plyrRoot) plyrRoot.style.display = 'none';
                     playerContainer.style.backgroundColor = '#000';
@@ -64,16 +44,19 @@ native_hook = """            try {
                         hideSpinner();
                         return;
                     } catch (nativeError) {
-                        videoElement.style.display = previousVideoDisplay || 'block';
-                        if (plyrRoot) plyrRoot.style.display = previousPlyrDisplay;
-                        console.warn(
-                            'Native player failed; using the original player:',
-                            nativeError
-                        );
+                        console.warn('ChicoZaa Media3 playback failed:', nativeError);
+                        // Keep the old browser player hidden. Try the next configured
+                        // server through the same Media3 path instead.
+                        videoElement.style.display = 'none';
+                        if (plyrRoot) plyrRoot.style.display = 'none';
+                        hideSpinner();
+                        failThisAttempt();
+                        return;
                     }
                 }
 
                 if (kind === 'embed') {"""
+
 
 html = html.replace(embed_marker, native_hook, 1)
 
