@@ -40,7 +40,7 @@ class ChicoZaaPlayerPlugin : Plugin() {
             }
             context.startActivity(intent)
         } catch (error: Exception) {
-            failPendingPlayback("تعذر فتح مشغل الفيديو: " + (error.message ?: ""))
+            clearPendingCall()?.reject("تعذر فتح مشغل الفيديو: " + (error.message ?: ""))
         }
     }
 
