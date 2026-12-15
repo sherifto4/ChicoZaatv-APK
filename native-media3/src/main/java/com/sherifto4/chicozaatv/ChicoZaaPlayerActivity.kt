@@ -183,7 +183,7 @@ class ChicoZaaPlayerActivity : Activity() {
                 override fun onStartTrackingTouch(seekBar: SeekBar?) { dragging = true; handler.removeCallbacks(hideControls) }
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {
                     val p = exoPlayer
-                    if (p != null && p.duration > 0) p.seekTo(p.duration * (this@ChicoZaaPlayerActivity.seekBar.progress / 1000f).toLong())
+                    if (p != null && p.duration > 0) p.seekTo(p.duration * this@ChicoZaaPlayerActivity.seekBar.progress / 1000L)
                     dragging = false
                     scheduleHide()
                 }
