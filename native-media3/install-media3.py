@@ -6,81 +6,205 @@ import shutil
 ANDROID = Path("android")
 APP = ANDROID / "app"
 MAIN = APP / "src" / "main"
-JAVA_ROOT = MAIN / "java"
-PACKAGE_DIR = JAVA_ROOT / "com" / "sherifto4" / "chicozaatv"
-TEMPLATE_DIR = Path("native-media3/src/main/java/com/sherifto4/chicozaatv")
+
+SOURCE_DIR = Path(
+    "native-media3/src/main/java/com/sherifto4/chicozaatv"
+)
+
+PACKAGE_DIR = (
+    MAIN / "java" / "com" / "sherifto4" / "chicozaatv"
+)
+
+KOTLIN_VERSION = "1.9.22"
+
+
+def insert_into_block(content, block_name, addition):
+    match = re.search(r"\b" + re.escape(block_name) + r"\s*\{", content)
+
+    if not match:
+        raise SystemExit(f"Could not find {block_name} block.")
+
+    depth = 1
+    pos = match.end()
+
+    while pos < len(content) and depth:
+        if content[pos] == "{":
+            depth += 1
+        elif content[pos] == "}":
+            depth -= 1
+        pos += 1
+
+    if depth:
+        raise SystemExit(f"Could not read {block_name} block.")
+
+    return content[:pos - 1] + "\n" + addition + "\n" + content[pos - 1:]
+
 
 if not APP.is_dir() or not MAIN.is_dir():
-    raise SystemExit("Android project is missing. Run npx cap add android first.")
+    raise SystemExit("Android project is missing. Run npx cap sync android first.")
 
-# Fix compileSdk for Media3 1.5.1
-gradle_files = list(ANDROID.rglob("*.gradle")) + list(ANDROID.rglob("*.gradle.kts"))
-patched = []
+# --------------------------------------------------
+# 1. Update compileSdk
+# --------------------------------------------------
 
-patterns = [
-    re.compile(r"(\bcompileSdkVersion\s*=?\s*)\d+"),
-    re.compile(r"(\bcompileSdk\s*=?\s*)\d+"),
-]
+gradle_files = (
+    list(ANDROID.rglob("*.gradle"))
+    + list(ANDROID.rglob("*.gradle.kts"))
+)
 
 for file in gradle_files:
     original = file.read_text(encoding="utf-8")
     updated = original
 
-    for pattern in patterns:
-        updated = pattern.sub(r"\g<1>35", updated)
+    updated = re.sub(
+        r"(\bcompileSdkVersion\s*=?\s*)\d+",
+        r"\g<1>35",
+        updated
+    )
+
+    updated = re.sub(
+        r"(\bcompileSdk\s*=?\s*)\d+",
+        r"\g<1>35",
+        updated
+    )
 
     if updated != original:
         file.write_text(updated, encoding="utf-8")
-        patched.append(str(file))
 
-if not patched:
-    raise SystemExit("Could not find compileSdk declaration to update to 35.")
+# --------------------------------------------------
+# 2. Copy native player Kotlin files
+# --------------------------------------------------
 
-# Copy native Media3 player sources
 PACKAGE_DIR.mkdir(parents=True, exist_ok=True)
 
 for filename in (
     "ChicoZaaPlayerPlugin.kt",
     "ChicoZaaPlayerActivity.kt",
 ):
-    source = TEMPLATE_DIR / filename
+    source = SOURCE_DIR / filename
+
     if not source.is_file():
-        raise SystemExit(f"Missing native source: {source}")
+        raise SystemExit(f"Missing native source file: {source}")
+
     shutil.copy2(source, PACKAGE_DIR / filename)
 
-# Add Media3 dependencies once
-gradle_app = APP / "build.gradle"
+# --------------------------------------------------
+# 3. Enable Kotlin in the Android project
+# --------------------------------------------------
 
-if not gradle_app.exists():
-    gradle_app = APP / "build.gradle.kts"
+root_gradle = ANDROID / "build.gradle"
 
-if not gradle_app.is_file():
+if not root_gradle.is_file():
+    root_gradle = ANDROID / "build.gradle.kts"
+
+if not root_gradle.is_file():
+    raise SystemExit("Android root Gradle file was not found.")
+
+root_text = root_gradle.read_text(encoding="utf-8")
+
+if "kotlin-gradle-plugin" not in root_text:
+    if root_gradle.suffix == ".kts":
+        kotlin_classpath = (
+            'classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:'
+            + KOTLIN_VERSION + '")'
+        )
+    else:
+        kotlin_classpath = (
+            'classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:'
+            + KOTLIN_VERSION + '"'
+        )
+
+    root_text = insert_into_block(
+        root_text,
+        "dependencies",
+        kotlin_classpath
+    )
+
+    root_gradle.write_text(root_text, encoding="utf-8")
+
+# --------------------------------------------------
+# 4. Apply Kotlin plugin to the Android app
+# --------------------------------------------------
+
+app_gradle = APP / "build.gradle"
+
+if not app_gradle.is_file():
+    app_gradle = APP / "build.gradle.kts"
+
+if not app_gradle.is_file():
     raise SystemExit("App Gradle file was not found.")
 
-gradle_text = gradle_app.read_text(encoding="utf-8")
+app_text = app_gradle.read_text(encoding="utf-8")
 
-if "androidx.media3:media3-exoplayer" not in gradle_text:
-    dependencies = """
-    // Isolated ChicoZaa Media3 player
+if "kotlin-android" not in app_text and "org.jetbrains.kotlin.android" not in app_text:
+    if "apply plugin: 'com.android.application'" in app_text:
+        marker = "apply plugin: 'com.android.application'"
+        app_text = app_text.replace(
+            marker,
+            marker + "\napply plugin: 'kotlin-android'",
+            1
+        )
+
+    elif "plugins {" in app_text:
+        start = app_text.index("plugins {")
+        depth = 1
+        pos = start + len("plugins {")
+
+        while pos < len(app_text) and depth:
+            if app_text[pos] == "{":
+                depth += 1
+            elif app_text[pos] == "}":
+                depth -= 1
+            pos += 1
+
+        if depth:
+            raise SystemExit("Could not read app plugins block.")
+
+        app_text = (
+            app_text[:pos]
+            + "\n\napply plugin: 'kotlin-android'\n"
+            + app_text[pos:]
+        )
+
+    else:
+        app_text = "apply plugin: 'kotlin-android'\n" + app_text
+
+    app_gradle.write_text(app_text, encoding="utf-8")
+
+# --------------------------------------------------
+# 5. Add Media3 dependencies
+# --------------------------------------------------
+
+app_text = app_gradle.read_text(encoding="utf-8")
+
+if "androidx.media3:media3-exoplayer" not in app_text:
+    if app_gradle.suffix == ".kts":
+        media_dependencies = """
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
+    implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
+"""
+    else:
+        media_dependencies = """
     implementation "androidx.media3:media3-exoplayer:1.5.1"
     implementation "androidx.media3:media3-ui:1.5.1"
     implementation "androidx.media3:media3-exoplayer-hls:1.5.1"
     implementation "androidx.media3:media3-exoplayer-dash:1.5.1"
 """
-    match = re.search(r"dependencies\s*\{", gradle_text)
 
-    if not match:
-        raise SystemExit("Could not find dependencies block.")
-
-    gradle_text = (
-        gradle_text[:match.end()]
-        + dependencies
-        + gradle_text[match.end():]
+    app_text = insert_into_block(
+        app_text,
+        "dependencies",
+        media_dependencies
     )
 
-    gradle_app.write_text(gradle_text, encoding="utf-8")
+    app_gradle.write_text(app_text, encoding="utf-8")
 
-# Register native player Activity
+# --------------------------------------------------
+# 6. Register native player Activity
+# --------------------------------------------------
+
 manifest = MAIN / "AndroidManifest.xml"
 
 if not manifest.is_file():
@@ -88,7 +212,8 @@ if not manifest.is_file():
 
 manifest_text = manifest.read_text(encoding="utf-8")
 
-activity = """
+if "ChicoZaaPlayerActivity" not in manifest_text:
+    activity = """
         <activity
             android:name="com.sherifto4.chicozaatv.ChicoZaaPlayerActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
@@ -97,7 +222,6 @@ activity = """
             android:theme="@android:style/Theme.Material.NoActionBar" />
 """
 
-if "ChicoZaaPlayerActivity" not in manifest_text:
     if "</application>" not in manifest_text:
         raise SystemExit("Could not find application closing tag.")
 
@@ -109,10 +233,13 @@ if "ChicoZaaPlayerActivity" not in manifest_text:
 
     manifest.write_text(manifest_text, encoding="utf-8")
 
-# Register plugin in Capacitor MainActivity
+# --------------------------------------------------
+# 7. Register plugin in Capacitor MainActivity
+# --------------------------------------------------
+
 main_activities = (
-    list(JAVA_ROOT.rglob("MainActivity.kt"))
-    + list(JAVA_ROOT.rglob("MainActivity.java"))
+    list((MAIN / "java").rglob("MainActivity.java"))
+    + list((MAIN / "java").rglob("MainActivity.kt"))
 )
 
 if not main_activities:
@@ -121,74 +248,115 @@ if not main_activities:
 main_activity = main_activities[0]
 main_text = main_activity.read_text(encoding="utf-8")
 
-if "ChicoZaaPlayerPlugin" not in main_text:
+if main_activity.suffix == ".java":
+    import_line = "import com.sherifto4.chicozaatv.ChicoZaaPlayerPlugin;"
 
-    if main_activity.suffix == ".kt":
+    if import_line not in main_text:
+        package_match = re.search(r"^package\s+[^;]+;", main_text, re.M)
 
-        import_line = "import com.getcapacitor.BridgeActivity"
+        if not package_match:
+            raise SystemExit("Could not find Java package declaration.")
 
-        if import_line not in main_text:
-            raise SystemExit("BridgeActivity import not found.")
-
-        main_text = main_text.replace(
-            import_line,
-            import_line
-            + "\nimport com.sherifto4.chicozaatv.ChicoZaaPlayerPlugin",
-            1
+        main_text = (
+            main_text[:package_match.end()]
+            + "\n\n" + import_line
+            + main_text[package_match.end():]
         )
 
-        class_pattern = re.compile(
-            r"(class\s+MainActivity\s*:\s*BridgeActivity\(\)\s*\{)"
+    registration = "registerPlugin(ChicoZaaPlayerPlugin.class)"
+
+    if registration not in main_text:
+        on_create = re.search(
+            r"public\s+void\s+onCreate\s*\([^)]*\)\s*\{",
+            main_text
         )
 
-        main_text, count = class_pattern.subn(
-            r"\1\n"
-            "    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n"
-            "        registerPlugin(ChicoZaaPlayerPlugin::class.java)\n"
-            "        super.onCreate(savedInstanceState)\n"
-            "    }\n",
-            main_text,
-            count=1
+        if on_create:
+            insert_at = on_create.end()
+            main_text = (
+                main_text[:insert_at]
+                + "\n        " + registration + ";"
+                + main_text[insert_at:]
+            )
+        else:
+            class_match = re.search(
+                r"public\s+class\s+MainActivity[^{]*\{",
+                main_text
+            )
+
+            if not class_match:
+                raise SystemExit("Could not find Java MainActivity class.")
+
+            insert_at = class_match.end()
+
+            method = """
+    @Override
+    public void onCreate(android.os.Bundle savedInstanceState) {
+        registerPlugin(ChicoZaaPlayerPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+"""
+
+            main_text = (
+                main_text[:insert_at]
+                + method
+                + main_text[insert_at:]
+            )
+
+else:
+    import_line = (
+        "import com.sherifto4.chicozaatv.ChicoZaaPlayerPlugin"
+    )
+
+    if import_line not in main_text:
+        package_match = re.search(r"^package\s+[^\n]+", main_text, re.M)
+
+        if not package_match:
+            raise SystemExit("Could not find Kotlin package declaration.")
+
+        main_text = (
+            main_text[:package_match.end()]
+            + "\n\n" + import_line
+            + main_text[package_match.end():]
         )
 
-        if count != 1:
-            raise SystemExit("Could not register plugin in Kotlin MainActivity.")
+    registration = "registerPlugin(ChicoZaaPlayerPlugin::class.java)"
 
-    else:
-
-        import_line = "import com.getcapacitor.BridgeActivity;"
-
-        if import_line not in main_text:
-            raise SystemExit("BridgeActivity import not found.")
-
-        main_text = main_text.replace(
-            import_line,
-            import_line
-            + "\nimport com.sherifto4.chicozaatv.ChicoZaaPlayerPlugin;",
-            1
+    if registration not in main_text:
+        on_create = re.search(
+            r"override\s+fun\s+onCreate\s*\([^)]*\)\s*\{",
+            main_text
         )
 
-        class_line = "public class MainActivity extends BridgeActivity {"
+        if not on_create:
+            raise SystemExit("Could not find Kotlin onCreate method.")
 
-        if class_line not in main_text:
-            raise SystemExit("MainActivity class declaration not found.")
-
-        main_text = main_text.replace(
-            class_line,
-            class_line
-            + "\n"
-            "    @Override\n"
-            "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
-            "        registerPlugin(ChicoZaaPlayerPlugin.class);\n"
-            "        super.onCreate(savedInstanceState);\n"
-            "    }\n",
-            1
+        main_text = (
+            main_text[:on_create.end()]
+            + "\n        " + registration
+            + main_text[on_create.end():]
         )
 
-    if "registerPlugin(ChicoZaaPlayerPlugin" not in main_text:
-        raise SystemExit("Plugin registration verification failed.")
+main_activity.write_text(main_text, encoding="utf-8")
 
-    main_activity.write_text(main_text, encoding="utf-8")
+# --------------------------------------------------
+# 8. Final checks
+# --------------------------------------------------
 
-print("Media3 native player installed successfully.")
-print("compileSdk updated to 35 in:", ", ".join(patched))
+for filename in (
+    "ChicoZaaPlayerPlugin.kt",
+    "ChicoZaaPlayerActivity.kt",
+):
+    if not (PACKAGE_DIR / filename).is_file():
+        raise SystemExit(f"Final check failed: {filename}")
+
+if "kotlin-gradle-plugin" not in root_gradle.read_text(encoding="utf-8"):
+    raise SystemExit("Kotlin Gradle dependency was not installed.")
+
+if "kotlin-android" not in app_gradle.read_text(encoding="utf-8"):
+    raise SystemExit("Kotlin Android plugin was not enabled.")
+
+print("ChicoZaa Media3 installation completed.")
+print("Kotlin support enabled.")
+print("Media3 dependencies installed.")
+print("Native player files copied and registered.")
