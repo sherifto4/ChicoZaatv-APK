@@ -79,7 +79,18 @@ class ChicoZaaPlayerPlugin : Plugin() {
 
         @JvmStatic
         fun playbackFailed(message: String) {
-            failPendingPlayback(message)
+            val call = clearPendingCall()
+            if (call != null) {
+                // Startup failed before Media3 became ready: let JavaScript try
+                // the next configured server through the existing fallback path.
+                call.reject(message)
+            } else {
+                // Playback failed after startup had already resolved open().
+                instance?.notifyListeners(
+                    "failed",
+                    com.getcapacitor.JSObject().put("message", message)
+                )
+            }
         }
 
         private fun failPendingPlayback(message: String) {
