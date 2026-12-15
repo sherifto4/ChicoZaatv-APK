@@ -13,7 +13,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.SeekBar
@@ -41,10 +40,11 @@ class ChicoZaaPlayerActivity : Activity() {
     private var exoPlayer: ExoPlayer? = null
     private lateinit var playerView: PlayerView
     private lateinit var controls: LinearLayout
+    private lateinit var topBar: LinearLayout
     private lateinit var seekBar: SeekBar
     private lateinit var timeLabel: TextView
-    private lateinit var playButton: ImageButton
-    private lateinit var lockButton: ImageButton
+    private lateinit var playButton: TextView
+    private lateinit var lockButton: TextView
     private lateinit var root: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
     private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -151,7 +151,7 @@ class ChicoZaaPlayerActivity : Activity() {
         }
         root.addView(playerView)
 
-        val top = LinearLayout(this).apply {
+        topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -169,7 +169,7 @@ class ChicoZaaPlayerActivity : Activity() {
         val settings = makeButton("⚙", 25)
         settings.setOnClickListener { showSettingsMenu(settings) }
         top.addView(back); top.addView(title); top.addView(settings)
-        root.addView(top, FrameLayout.LayoutParams(-1, dp(58), Gravity.TOP))
+        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(58), Gravity.TOP))
 
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -207,12 +207,17 @@ class ChicoZaaPlayerActivity : Activity() {
         }
         val speed = makeButton("1×", 17).apply { setOnClickListener { showSpeedMenu(this) } }
         lockButton = makeButton("🔓", 18).apply {
-            setOnClickListener { locked = !locked; text = if (locked) "🔒" else "🔓"; setControlsVisible(!locked) }
+            setOnClickListener {
+                locked = !locked
+                text = if (locked) "🔒" else "🔓"
+                setControlsVisible(!locked)
+            }
         }
         row.addView(rewind); row.addView(playButton); row.addView(forward)
-        row.addView(timeLabel); row.addView(speed); row.addView(lockButton)
+        row.addView(timeLabel); row.addView(speed)
         controls.addView(row)
         root.addView(controls, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        root.addView(lockButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL))
         setContentView(root)
         setControlsVisible(true)
 
@@ -337,6 +342,8 @@ class ChicoZaaPlayerActivity : Activity() {
     private fun setControlsVisible(visible: Boolean) {
         controlsVisible = visible
         if (::controls.isInitialized) controls.visibility = if (visible && !locked) View.VISIBLE else View.GONE
+        if (::topBar.isInitialized) topBar.visibility = if (visible && !locked) View.VISIBLE else View.GONE
+        if (::lockButton.isInitialized) lockButton.visibility = View.VISIBLE
         if (visible && !locked) scheduleHide() else handler.removeCallbacks(hideControls)
     }
 
