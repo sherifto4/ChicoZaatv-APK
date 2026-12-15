@@ -161,8 +161,9 @@ class ChicoZaaPlayerActivity : Activity() {
                         return
                     }
 
-                    val rootCause = generateSequence<Throwable>(error) { it.cause }.lastOrNull()
-                    val httpCode = generateSequence<Throwable>(error)
+                    val causes = generateSequence(error as Throwable?) { cause -> cause.cause }
+                    val rootCause = causes.lastOrNull()
+                    val httpCode = causes
                         .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
                         .firstOrNull()?.responseCode
                     val details = buildString {
