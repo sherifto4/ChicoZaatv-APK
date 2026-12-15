@@ -28,17 +28,25 @@ if html.count(embed_marker) != 1:
     raise SystemExit("Could not safely identify the original Embed section.")
 
 native_hook = """            try {
-                // Native Media3 handles direct media URLs; Embed stays untouched.
+                // Keep the web player hidden while the native player starts.
                 if (
                     kind !== 'embed' &&
                     window.ChicoZaaNativePlayer &&
                     window.ChicoZaaNativePlayer.canPlay(url, kind)
                 ) {
+                    const previousVideoDisplay = videoElement.style.display;
+                    const plyrRoot = playerContainer.querySelector('.plyr');
+                    const previousPlyrDisplay = plyrRoot ? plyrRoot.style.display : '';
+                    videoElement.style.display = 'none';
+                    if (plyrRoot) plyrRoot.style.display = 'none';
+                    playerContainer.style.backgroundColor = '#000';
                     try {
                         await window.ChicoZaaNativePlayer.open(url, kind);
                         hideSpinner();
                         return;
                     } catch (nativeError) {
+                        videoElement.style.display = previousVideoDisplay || 'block';
+                        if (plyrRoot) plyrRoot.style.display = previousPlyrDisplay;
                         console.warn(
                             'Native player failed; using the original player:',
                             nativeError
