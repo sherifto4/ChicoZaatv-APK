@@ -269,6 +269,7 @@ class ChicoZaaPlayerActivity : Activity() {
 
     private fun showSettingsMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
+        menu.menu.add("جودة الفيديو").setOnMenuItemClickListener { showTrackMenu(C.TRACK_TYPE_VIDEO); true }
         menu.menu.add("مسار الصوت").setOnMenuItemClickListener { showTrackMenu(C.TRACK_TYPE_AUDIO); true }
         menu.menu.add("الترجمة").setOnMenuItemClickListener { showTrackMenu(C.TRACK_TYPE_TEXT); true }
         menu.menu.add("إيقاف الترجمة").setOnMenuItemClickListener {
@@ -293,7 +294,11 @@ class ChicoZaaPlayerActivity : Activity() {
                 if (!group.isTrackSupported(i)) continue
                 found = true
                 val format = group.getTrackFormat(i)
-                val label = format.label ?: format.language ?: if (type == C.TRACK_TYPE_AUDIO) "Audio ${i + 1}" else "Subtitle ${i + 1}"
+                val label = when (type) {
+                    C.TRACK_TYPE_VIDEO -> if (format.height > 0) "${format.height}p" else (format.label ?: "Video ${i + 1}")
+                    C.TRACK_TYPE_AUDIO -> format.label ?: format.language ?: "Audio ${i + 1}"
+                    else -> format.label ?: format.language ?: "Subtitle ${i + 1}"
+                }
                 menu.menu.add(label).setOnMenuItemClickListener {
                     val params = p.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(type, false)
@@ -343,7 +348,7 @@ class ChicoZaaPlayerActivity : Activity() {
         controlsVisible = visible
         if (::controls.isInitialized) controls.visibility = if (visible && !locked) View.VISIBLE else View.GONE
         if (::topBar.isInitialized) topBar.visibility = if (visible && !locked) View.VISIBLE else View.GONE
-        if (::lockButton.isInitialized) lockButton.visibility = View.VISIBLE
+        if (::lockButton.isInitialized) lockButton.visibility = if (visible || locked) View.VISIBLE else View.GONE
         if (visible && !locked) scheduleHide() else handler.removeCallbacks(hideControls)
     }
 
