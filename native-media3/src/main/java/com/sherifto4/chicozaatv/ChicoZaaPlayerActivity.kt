@@ -26,6 +26,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -59,6 +60,7 @@ class ChicoZaaPlayerActivity : Activity() {
     private var startBrightness = 0.5f
     private var startupReady = false
     private var userRequestedClose = false
+    private var formatFallbackIndex = 0
 
     private val hideControls = Runnable { if (!locked) setControlsVisible(false) }
     private val startupTimeout = Runnable {
@@ -103,10 +105,17 @@ class ChicoZaaPlayerActivity : Activity() {
 
         try {
             val httpFactory = DefaultHttpDataSource.Factory()
-                .setUserAgent("Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+                .setUserAgent("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+                .setDefaultRequestProperties(
+                    mapOf(
+                        "Accept" to "*/*",
+                        "Accept-Language" to "en-US,en;q=0.9",
+                        "Connection" to "keep-alive"
+                    )
+                )
                 .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(15000)
-                .setReadTimeoutMs(30000)
+                .setConnectTimeoutMs(30000)
+                .setReadTimeoutMs(60000)
             val mediaSourceFactory = DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory)
             val player = ExoPlayer.Builder(this).setMediaSourceFactory(mediaSourceFactory).build()
             exoPlayer = player
@@ -126,10 +135,45 @@ class ChicoZaaPlayerActivity : Activity() {
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayButton()
                 override fun onPlayerError(error: PlaybackException) {
-                    val message = "تعذر تشغيل الفيديو: ${error.message ?: "خطأ غير معروف"}"
+                    // Some live providers publish HLS/DASH manifests without a file
+                    // extension. Retry those unknown URLs with adaptive MIME types.
+                    val fallbackMime = when (formatFallbackIndex) {
+                        0 -> MimeTypes.APPLICATION_M3U8
+                        1 -> MimeTypes.APPLICATION_MPD
+                        else -> null
+                    }
+                    if (kind.equals("file", ignoreCase = true) &&
+                        fallbackMime != null &&
+                        !hasRecognizedMediaExtension(url) &&
+                        formatFallbackIndex < 2
+                    ) {
+                        formatFallbackIndex++
+                        timeLabel.text = if (fallbackMime == MimeTypes.APPLICATION_M3U8)
+                            "إعادة المحاولة بصيغة HLS..." else "إعادة المحاولة بصيغة DASH..."
+                        player.stop()
+                        val retryItem = MediaItem.Builder()
+                            .setUri(url)
+                            .setMimeType(fallbackMime)
+                            .build()
+                        player.setMediaItem(retryItem)
+                        player.prepare()
+                        player.playWhenReady = true
+                        return
+                    }
+
+                    val rootCause = generateSequence<Throwable>(error) { it.cause }.lastOrNull()
+                    val httpCode = generateSequence<Throwable>(error)
+                        .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                        .firstOrNull()?.responseCode
+                    val details = buildString {
+                        append(error.errorCodeName)
+                        if (httpCode != null) append(" | HTTP ").append(httpCode)
+                        if (!rootCause?.message.isNullOrBlank()) append(" | ").append(rootCause?.message)
+                    }
+                    val message = "تعذر تشغيل الفيديو: $details"
                     ChicoZaaPlayerPlugin.playbackFailed(message)
                     player.playWhenReady = false
-                    timeLabel.text = "تعذر التشغيل — اضغط خروج للرجوع"
+                    timeLabel.text = "فشل التشغيل: $details"
                     setControlsVisible(true)
                 }
             })
@@ -140,7 +184,7 @@ class ChicoZaaPlayerActivity : Activity() {
             player.setMediaItem(item)
             player.prepare()
             player.playWhenReady = true
-            handler.postDelayed(startupTimeout, 18000)
+            handler.postDelayed(startupTimeout, 45000)
             handler.post(updateProgress)
         } catch (error: Exception) {
             val message = "تعذر تجهيز الفيديو: ${error.message ?: "خطأ غير معروف"}"
@@ -513,6 +557,14 @@ class ChicoZaaPlayerActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun hasRecognizedMediaExtension(url: String): Boolean {
+        val path = Uri.parse(url).path.orEmpty().lowercase(Locale.ROOT)
+        return listOf(
+            ".m3u8", ".mpd", ".mp4", ".m4v", ".mov", ".webm",
+            ".ogv", ".ogg", ".mp3", ".m4a", ".aac", ".ts", ".ism", ".isml"
+        ).any { path.endsWith(it) }
+    }
 
     private fun resolveMimeType(url: String, kind: String): String? {
         val normalizedKind = kind.lowercase(Locale.ROOT)
