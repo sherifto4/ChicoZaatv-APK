@@ -152,35 +152,103 @@ class ChicoZaaPlayerActivity : Activity() {
         root.addView(playerView)
 
         topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(0xB8000000.toInt())
+        }
+        val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(0x99000000.toInt())
         }
-        val back = makeButton("‹", 34)
-        back.setOnClickListener { finish() }
+        val back = makeButton("‹", 30).apply { setOnClickListener { finish() } }
         val title = TextView(this).apply {
-            text = "ChicoZaa Player"
+            text = "ChicoZaa"
             setTextColor(Color.WHITE)
             textSize = 17f
-            setPadding(dp(12), 0, 0, 0)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(10), 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        val settings = makeButton("⚙", 25)
-        settings.setOnClickListener { showSettingsMenu(settings) }
-        topBar.addView(back); topBar.addView(title); topBar.addView(settings)
-        root.addView(topBar, FrameLayout.LayoutParams(-1, dp(58), Gravity.TOP))
+        val settings = makeButton("⚙", 23).apply { setOnClickListener { showSettingsMenu(this) } }
+        titleRow.addView(back)
+        titleRow.addView(title)
+        titleRow.addView(settings)
+        topBar.addView(titleRow)
+
+        val toolsScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val toolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(5), 0, 0)
+        }
+        toolsRow.addView(toolButton("1×", "السرعة") { showSpeedMenu(it) })
+        toolsRow.addView(toolButton("☀", "السطوع") {
+            val lp = window.attributes
+            val current = lp.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+            lp.screenBrightness = if (current < 0.8f) 1f else 0.5f
+            window.attributes = lp
+            scheduleHide()
+        })
+        toolsRow.addView(toolButton("🔊", "الصوت") {
+            val p = exoPlayer
+            if (p != null) {
+                p.volume = if (p.volume > 0f) 0f else 1f
+                it.text = if (p.volume > 0f) "🔊" else "🔇"
+            }
+            scheduleHide()
+        })
+        toolsRow.addView(toolButton("🔇", "كتم") {
+            exoPlayer?.volume = 0f
+            scheduleHide()
+        })
+        toolsRow.addView(toolButton("▣", "تدوير") {
+            requestedOrientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            scheduleHide()
+        })
+        toolsRow.addView(toolButton("▭", "ملاءمة") {
+            playerView.resizeMode = when (playerView.resizeMode) {
+                AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
+            scheduleHide()
+        })
+        toolsRow.addView(toolButton("☾", "ليلي") {
+            val lp = window.attributes
+            val current = lp.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+            lp.screenBrightness = if (current > 0.25f) 0.18f else 0.5f
+            window.attributes = lp
+            scheduleHide()
+        })
+        toolsRow.addView(toolButton("⇄", "عكس") {
+            playerView.scaleX = if (playerView.scaleX < 0f) 1f else -1f
+            scheduleHide()
+        })
+        toolsRow.addView(toolButton("⚙", "الإعدادات") { showSettingsMenu(it) })
+        toolsScroll.addView(toolsRow)
+        topBar.addView(toolsScroll)
+        root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(12))
+            setPadding(dp(14), dp(8), dp(14), dp(12))
             setBackgroundColor(0xB8000000.toInt())
         }
         seekBar = SeekBar(this).apply {
             max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFF18B6C9.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFF18B6C9.toInt())
             setPadding(0, 0, 0, 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onStartTrackingTouch(seekBar: SeekBar?) { dragging = true; handler.removeCallbacks(hideControls) }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                    dragging = true
+                    handler.removeCallbacks(hideControls)
+                }
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {
                     val p = exoPlayer
                     if (p != null && p.duration > 0) p.seekTo(p.duration * this@ChicoZaaPlayerActivity.seekBar.progress / 1000L)
@@ -190,34 +258,57 @@ class ChicoZaaPlayerActivity : Activity() {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (fromUser) {
                         val p = exoPlayer
-                        if (p != null && p.duration > 0) timeLabel.text = "${formatTime(p.duration * progress / 1000L)} / ${formatTime(p.duration)}"
+                        if (p != null && p.duration > 0) timeLabel.text = "\${formatTime(p.duration * progress / 1000L)} / \${formatTime(p.duration)}"
                     }
                 }
             })
         }
-        controls.addView(seekBar, LinearLayout.LayoutParams(-1, dp(34)))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val rewind = makeButton("↶10", 19).apply { setOnClickListener { seekBy(-10000) } }
-        playButton = makeButton("▶", 27).apply { setOnClickListener { exoPlayer?.let { if (it.isPlaying) it.pause() else it.play() }; updatePlayButton(); scheduleHide() } }
-        val forward = makeButton("10↷", 19).apply { setOnClickListener { seekBy(10000) } }
+        controls.addView(seekBar, LinearLayout.LayoutParams(-1, dp(30)))
+        val infoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         timeLabel = TextView(this).apply {
-            text = "00:00 / LIVE"; setTextColor(Color.WHITE); textSize = 12f
-            setPadding(dp(8), 0, dp(4), 0)
+            text = "00:00 / LIVE"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            setPadding(dp(4), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        val speed = makeButton("1×", 17).apply { setOnClickListener { showSpeedMenu(this) } }
-        lockButton = makeButton("🔓", 18).apply {
+        val speedButton = makeButton("1×", 16).apply { setOnClickListener { showSpeedMenu(this) } }
+        lockButton = makeButton("🔓", 17).apply {
             setOnClickListener {
                 locked = !locked
                 text = if (locked) "🔒" else "🔓"
                 setControlsVisible(!locked)
             }
         }
-        row.addView(rewind); row.addView(playButton); row.addView(forward)
-        row.addView(timeLabel); row.addView(speed)
-        controls.addView(row)
+        infoRow.addView(timeLabel)
+        infoRow.addView(speedButton)
+        infoRow.addView(lockButton)
+        controls.addView(infoRow)
         root.addView(controls, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        root.addView(lockButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL))
+
+        val centerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = roundedBackground(0x66000000, dp(36))
+        }
+        val rewind = makeButton("↶10", 21).apply { setOnClickListener { seekBy(-10000) } }
+        playButton = makeButton("▶", 30).apply {
+            setOnClickListener {
+                exoPlayer?.let { if (it.isPlaying) it.pause() else it.play() }
+                updatePlayButton()
+                scheduleHide()
+            }
+        }
+        val forward = makeButton("10↷", 21).apply { setOnClickListener { seekBy(10000) } }
+        centerRow.addView(rewind)
+        centerRow.addView(playButton)
+        centerRow.addView(forward)
+        root.addView(centerRow, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+
         setContentView(root)
         setControlsVisible(true)
 
@@ -240,7 +331,9 @@ class ChicoZaaPlayerActivity : Activity() {
             detector.onTouchEvent(event)
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    gestureStartX = event.x; gestureStartY = event.y; gestureMode = 0
+                    gestureStartX = event.x
+                    gestureStartY = event.y
+                    gestureMode = 0
                     startVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                     startBrightness = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
                 }
@@ -264,6 +357,43 @@ class ChicoZaaPlayerActivity : Activity() {
                 }
             }
             true
+        }
+    }
+
+    private fun roundedBackground(color: Int, radius: Int): android.graphics.drawable.GradientDrawable {
+        return android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+        }
+    }
+
+    private fun toolButton(symbol: String, caption: String, action: (TextView) -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(2), dp(5), dp(2))
+            val icon = TextView(this@ChicoZaaPlayerActivity).apply {
+                text = symbol
+                textSize = 19f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(0x665F6368)
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+                isClickable = true
+                setOnClickListener { action(this) }
+            }
+            val label = TextView(this@ChicoZaaPlayerActivity).apply {
+                text = caption
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(2), 0, 0)
+            }
+            addView(icon)
+            addView(label)
         }
     }
 
@@ -328,10 +458,19 @@ class ChicoZaaPlayerActivity : Activity() {
 
     private fun makeButton(label: String, size: Int): TextView {
         return TextView(this).apply {
-            text = label; textSize = size.toFloat(); setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER; minWidth = dp(42); minHeight = dp(42)
+            text = label
+            textSize = size.toFloat()
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            minWidth = dp(44)
+            minHeight = dp(44)
             setPadding(dp(5), dp(3), dp(5), dp(3))
-            isClickable = true; isFocusable = true
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0x665F6368)
+            }
+            isClickable = true
+            isFocusable = true
         }
     }
 
