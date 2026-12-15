@@ -1,202 +1,206 @@
 name: Build ChicoZaa Android APK
 
 on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+workflow_dispatch:
+push:
+branches:
+- main
 
 permissions:
-  contents: read
+contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+build:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+  - name: Setup Node.js
+    uses: actions/setup-node@v4
+    with:
+      node-version: "20"
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+  - name: Setup Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: "17"
 
-      - name: Install dependencies
-        run: npm install
+  - name: Install dependencies
+    run: npm install
 
-      - name: Prepare Capacitor Android
-        run: |
-          set -e
-          test -f capacitor.config.json
-          test -f package.json
+  - name: Prepare Capacitor Android
+    run: |
+      set -e
+      test -f capacitor.config.json
+      test -f package.json
 
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
+      if [ ! -d android ]; then
+        npx cap add android
+      fi
 
-          npx cap sync android
+      npx cap sync android
 
-      - name: Install ImageMagick
-        run: |
-          set -e
+  - name: Install Media3 Native Player
+    run: |
+      set -e
+      python3 native-media3/install-media3.py
 
-          # Disable only Microsoft package source files on this temporary runner.
-          # Do not touch Ubuntu's main package source list.
-          while IFS= read -r -d '' source; do
-            if grep -q "packages.microsoft.com" "$source"; then
-              echo "Disabling broken Microsoft apt source: $source"
-              sudo rm -f "$source"
-            fi
-          done < <(sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -print0)
+  - name: Install ImageMagick
+    run: |
+      set -e
 
-          sudo apt-get update -qq
-          sudo apt-get install -y imagemagick
+      # Disable only Microsoft package source files on this temporary runner.
+      # Do not touch Ubuntu's main package source list.
+      while IFS= read -r -d '' source; do
+        if grep -q "packages.microsoft.com" "$source"; then
+          echo "Disabling broken Microsoft apt source: $source"
+          sudo rm -f "$source"
+        fi
+      done < <(sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -print0)
 
-      - name: Generate ChicoZaa icons without white background
-        run: |
-          set -e
+      sudo apt-get update -qq
+      sudo apt-get install -y imagemagick
 
-          SRC=$(find . -type f -iname "chicozaa-icon.jpg" \
-            -not -path "./.git/*" \
-            -not -path "./node_modules/*" \
-            -print -quit)
+  - name: Generate ChicoZaa icons without white background
+    run: |
+      set -e
 
-          if [ -z "$SRC" ]; then
-            echo "ERROR: chicozaa-icon.jpg was not found."
-            exit 1
-          fi
+      SRC=$(find . -type f -iname "chicozaa-icon.jpg" \
+        -not -path "./.git/*" \
+        -not -path "./node_modules/*" \
+        -print -quit)
 
-          identify "$SRC"
+      if [ -z "$SRC" ]; then
+        echo "ERROR: chicozaa-icon.jpg was not found."
+        exit 1
+      fi
 
-          RES="android/app/src/main/res"
-          mkdir -p "$RES/values" "$RES/mipmap-anydpi-v26"
+      identify "$SRC"
 
-          # Standard launcher icons
-          for item in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
-            set -- $item
-            density="$1"
-            size="$2"
-            mkdir -p "$RES/mipmap-$density"
+      RES="android/app/src/main/res"
+      mkdir -p "$RES/values" "$RES/mipmap-anydpi-v26"
 
-            convert "$SRC" -auto-orient \
-              -thumbnail "${size}x${size}^" \
-              -gravity center -extent "${size}x${size}" \
-              "$RES/mipmap-$density/ic_launcher.png"
+      # Standard launcher icons
+      for item in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+        set -- $item
+        density="$1"
+        size="$2"
+        mkdir -p "$RES/mipmap-$density"
 
-            cp "$RES/mipmap-$density/ic_launcher.png" \
-              "$RES/mipmap-$density/ic_launcher_round.png"
-          done
+        convert "$SRC" -auto-orient \
+          -thumbnail "${size}x${size}^" \
+          -gravity center -extent "${size}x${size}" \
+          "$RES/mipmap-$density/ic_launcher.png"
 
-          # Adaptive icon foreground. The surrounding area is transparent.
-          for item in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
-            set -- $item
-            density="$1"
-            size="$2"
-            safe=$((size * 62 / 100))
+        cp "$RES/mipmap-$density/ic_launcher.png" \
+          "$RES/mipmap-$density/ic_launcher_round.png"
+      done
 
-            convert "$SRC" -auto-orient \
-              -thumbnail "${safe}x${safe}" \
-              -gravity center -background none \
-              -extent "${size}x${size}" \
-              "$RES/mipmap-$density/ic_launcher_foreground.png"
-          done
+      # Adaptive icon foreground. The surrounding area is transparent.
+      for item in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
+        set -- $item
+        density="$1"
+        size="$2"
+        safe=$((size * 62 / 100))
 
-          # Dark adaptive background: never white.
-          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <color name="ic_launcher_background">#000000</color>
-          </resources>
-          EOF
+        convert "$SRC" -auto-orient \
+          -thumbnail "${safe}x${safe}" \
+          -gravity center -background none \
+          -extent "${size}x${size}" \
+          "$RES/mipmap-$density/ic_launcher_foreground.png"
+      done
 
-          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_background"/>
-              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
-          </adaptive-icon>
-          EOF
+      # Dark adaptive background: never white.
+      cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+      <?xml version="1.0" encoding="utf-8"?>
+      <resources>
+          <color name="ic_launcher_background">#000000</color>
+      </resources>
+      EOF
 
-          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" \
-             "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+      cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+      <?xml version="1.0" encoding="utf-8"?>
+      <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+          <background android:drawable="@color/ic_launcher_background"/>
+          <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+      </adaptive-icon>
+      EOF
 
-      - name: Remove Capacitor default splash logo
-        run: |
-          set -e
+      cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" \
+         "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
 
-          RES="android/app/src/main/res"
-          mkdir -p "$RES/drawable" "$RES/values-v31"
+  - name: Remove Capacitor default splash logo
+    run: |
+      set -e
 
-          # Fully transparent drawable used instead of the Capacitor logo.
-          cat > "$RES/drawable/chicozaa_splash_transparent.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="1dp"
-              android:height="1dp"
-              android:viewportWidth="1"
-              android:viewportHeight="1">
-              <path
-                  android:fillColor="#00000000"
-                  android:pathData="M0,0h1v1h-1z"/>
-          </vector>
-          EOF
+      RES="android/app/src/main/res"
+      mkdir -p "$RES/drawable" "$RES/values-v31"
 
-          # Android 12+: black splash background with no logo/icon.
-          cat > "$RES/values-v31/styles.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="AppTheme.NoActionBarLaunch">
-                  <item name="android:windowSplashScreenBackground">#000000</item>
-                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/chicozaa_splash_transparent</item>
-                  <item name="android:windowSplashScreenIconBackgroundColor">#000000</item>
-              </style>
-          </resources>
-          EOF
+      # Fully transparent drawable used instead of the Capacitor logo.
+      cat > "$RES/drawable/chicozaa_splash_transparent.xml" <<'EOF'
+      <?xml version="1.0" encoding="utf-8"?>
+      <vector xmlns:android="http://schemas.android.com/apk/res/android"
+          android:width="1dp"
+          android:height="1dp"
+          android:viewportWidth="1"
+          android:viewportHeight="1">
+          <path
+              android:fillColor="#00000000"
+              android:pathData="M0,0h1v1h-1z"/>
+      </vector>
+      EOF
 
-          # Older Android launch background: solid black, no default artwork.
-          cat > "$RES/drawable/launch_background.xml" <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:drawable="@android:color/black"/>
-          </layer-list>
-          EOF
+      # Android 12+: black splash background with no logo/icon.
+      cat > "$RES/values-v31/styles.xml" <<'EOF'
+      <?xml version="1.0" encoding="utf-8"?>
+      <resources>
+          <style name="AppTheme.NoActionBarLaunch">
+              <item name="android:windowSplashScreenBackground">#000000</item>
+              <item name="android:windowSplashScreenAnimatedIcon">@drawable/chicozaa_splash_transparent</item>
+              <item name="android:windowSplashScreenIconBackgroundColor">#000000</item>
+          </style>
+      </resources>
+      EOF
 
+      # Older Android launch background: solid black, no default artwork.
+      cat > "$RES/drawable/launch_background.xml" <<'EOF'
+      <?xml version="1.0" encoding="utf-8"?>
+      <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+          <item android:drawable="@android:color/black"/>
+      </layer-list>
+      EOF
 
-          if [ -f "$RES/values/colors.xml" ]; then
-            sed -i 's/#ffffff/#000000/Ig; s/#fff/#000000/Ig' "$RES/values/colors.xml"
-          fi
+      if [ -f "$RES/values/colors.xml" ]; then
+        sed -i 's/#ffffff/#000000/Ig; s/#fff/#000000/Ig' "$RES/values/colors.xml"
+      fi
 
-      - name: Verify launcher icon configuration
-        run: |
-          set -e
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          test -f "$MANIFEST"
-          grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST"
+  - name: Verify launcher icon configuration
+    run: |
+      set -e
+      MANIFEST="android/app/src/main/AndroidManifest.xml"
+      test -f "$MANIFEST"
+      grep -q 'android:icon="@mipmap/ic_launcher"' "$MANIFEST"
 
-      - name: Build Debug APK
-        run: |
-          set -e
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+  - name: Build Debug APK
+    run: |
+      set -e
+      cd android
+      chmod +x gradlew
+      ./gradlew assembleDebug --no-daemon
 
-      - name: Verify APK
-        run: |
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          ls -lh "$APK"
+  - name: Verify APK
+    run: |
+      APK="android/app/build/outputs/apk/debug/app-debug.apk"
+      test -s "$APK"
+      ls -lh "$APK"
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChicoZaa-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: ChicoZaa-APK
+      path: android/app/build/outputs/apk/debug/app-debug.apk
+      if-no-files-found: error
+      retention-days: 7
