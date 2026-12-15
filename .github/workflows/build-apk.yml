@@ -52,8 +52,6 @@ steps:
     run: |
       set -e
 
-      # Disable only Microsoft package source files on this temporary runner.
-      # Do not touch Ubuntu's main package source list.
       while IFS= read -r -d '' source; do
         if grep -q "packages.microsoft.com" "$source"; then
           echo "Disabling broken Microsoft apt source: $source"
@@ -83,7 +81,6 @@ steps:
       RES="android/app/src/main/res"
       mkdir -p "$RES/values" "$RES/mipmap-anydpi-v26"
 
-      # Standard launcher icons
       for item in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
         set -- $item
         density="$1"
@@ -99,7 +96,6 @@ steps:
           "$RES/mipmap-$density/ic_launcher_round.png"
       done
 
-      # Adaptive icon foreground. The surrounding area is transparent.
       for item in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
         set -- $item
         density="$1"
@@ -113,7 +109,6 @@ steps:
           "$RES/mipmap-$density/ic_launcher_foreground.png"
       done
 
-      # Dark adaptive background: never white.
       cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
       <?xml version="1.0" encoding="utf-8"?>
       <resources>
@@ -139,7 +134,6 @@ steps:
       RES="android/app/src/main/res"
       mkdir -p "$RES/drawable" "$RES/values-v31"
 
-      # Fully transparent drawable used instead of the Capacitor logo.
       cat > "$RES/drawable/chicozaa_splash_transparent.xml" <<'EOF'
       <?xml version="1.0" encoding="utf-8"?>
       <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -153,7 +147,6 @@ steps:
       </vector>
       EOF
 
-      # Android 12+: black splash background with no logo/icon.
       cat > "$RES/values-v31/styles.xml" <<'EOF'
       <?xml version="1.0" encoding="utf-8"?>
       <resources>
@@ -165,7 +158,6 @@ steps:
       </resources>
       EOF
 
-      # Older Android launch background: solid black, no default artwork.
       cat > "$RES/drawable/launch_background.xml" <<'EOF'
       <?xml version="1.0" encoding="utf-8"?>
       <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
