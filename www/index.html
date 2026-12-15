@@ -905,6 +905,7 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
     <script src="https://cdn.jsdelivr.net/npm/dash.js@4.7.0/dist/dash.all.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.7.8/dist/shaka-player.compiled.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.min.js"></script>
+    <script src="./chicozaa-native-player.js"></script>
     <script>
      // Firebase project configuration
         // Supabase backend adapter. Public app is read-only; stream URLs remain external.
@@ -1744,9 +1745,6 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             });
             await cleanupPlayer(false);
             if (attemptId !== playerAttemptId || currentSection !== 'player') return;
-            showSpinner();
-            showPlaybackControls();
-
             const videoElement = document.getElementById('player');
             const playerContainer = document.getElementById('playerContainer');
             if (!videoElement || !playerContainer) return;
@@ -1757,6 +1755,53 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                 attemptedServers.add('__failed_' + serverKey);
                 tryNextServer();
             };
+
+            // Android direct streams must enter the native Media3 Activity before
+            // any legacy Plyr controls or server buttons can become visible.
+            const isAndroidNative = !!(
+                window.Capacitor &&
+                typeof window.Capacitor.isNativePlatform === 'function' &&
+                window.Capacitor.isNativePlatform() &&
+                typeof window.Capacitor.getPlatform === 'function' &&
+                window.Capacitor.getPlatform() === 'android'
+            );
+
+            if (kind !== 'embed' && isAndroidNative) {
+                videoElement.style.display = 'none';
+                const legacyPlyr = playerContainer.querySelector('.plyr');
+                if (legacyPlyr) legacyPlyr.style.display = 'none';
+                const legacyServers = document.getElementById('serverSelection');
+                const legacyBack = document.getElementById('playerBackBtn');
+                [legacyServers, legacyBack].forEach(element => {
+                    if (!element) return;
+                    element.style.display = 'none';
+                    element.style.visibility = 'hidden';
+                    element.style.pointerEvents = 'none';
+                });
+                playerContainer.style.backgroundColor = '#000';
+
+                try {
+                    if (
+                        window.ChicoZaaNativePlayer &&
+                        window.ChicoZaaNativePlayer.canPlay(url, kind)
+                    ) {
+                        await window.ChicoZaaNativePlayer.open(url, kind);
+                        hideSpinner();
+                        return;
+                    }
+                    throw new Error('مشغل Media3 الأصلي غير متصل');
+                } catch (nativeError) {
+                    console.warn('ChicoZaa Media3 playback failed:', nativeError);
+                    hideSpinner();
+                    failThisAttempt();
+                    return;
+                }
+            }
+
+            // Browser playback and Embed retain their existing controls.
+            showSpinner();
+            showPlaybackControls();
+            videoElement.style.display = 'block';
 
             try {
                 if (kind === 'embed') {
