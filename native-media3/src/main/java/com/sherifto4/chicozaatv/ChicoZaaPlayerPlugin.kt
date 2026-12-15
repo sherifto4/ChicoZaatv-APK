@@ -11,6 +11,9 @@ import com.getcapacitor.annotation.CapacitorPlugin
 @CapacitorPlugin(name = "ChicoZaaPlayer")
 class ChicoZaaPlayerPlugin : Plugin() {
 
+    override fun load() {
+        instance = this
+    }
 
     @PluginMethod
     fun open(call: PluginCall) {
@@ -48,6 +51,7 @@ class ChicoZaaPlayerPlugin : Plugin() {
 
     companion object {
         private const val START_TIMEOUT_MS = 20000L
+        @Volatile private var instance: ChicoZaaPlayerPlugin? = null
         private val handler = Handler(Looper.getMainLooper())
 
         @Volatile
@@ -61,6 +65,11 @@ class ChicoZaaPlayerPlugin : Plugin() {
             val call = pendingCall
             pendingCall = null
             return call
+        }
+
+        @JvmStatic
+        fun playbackClosed() {
+            instance?.notifyListeners("closed", com.getcapacitor.JSObject())
         }
 
         @JvmStatic
