@@ -33,11 +33,6 @@ class ChicoZaaPlayerPlugin : Plugin() {
         }
 
         pendingCall = call
-        timeoutRunnable = Runnable {
-            failPendingPlayback("انتهت مهلة بدء تشغيل الفيديو")
-        }
-        handler.postDelayed(timeoutRunnable!!, START_TIMEOUT_MS)
-
         try {
             val intent = Intent(context, ChicoZaaPlayerActivity::class.java).apply {
                 putExtra(ChicoZaaPlayerActivity.EXTRA_URL, url)
@@ -50,7 +45,6 @@ class ChicoZaaPlayerPlugin : Plugin() {
     }
 
     companion object {
-        private const val START_TIMEOUT_MS = 20000L
         @Volatile private var instance: ChicoZaaPlayerPlugin? = null
         private val handler = Handler(Looper.getMainLooper())
 
@@ -79,22 +73,14 @@ class ChicoZaaPlayerPlugin : Plugin() {
 
         @JvmStatic
         fun playbackFailed(message: String) {
-            val call = clearPendingCall()
-            if (call != null) {
-                // Startup failed before Media3 became ready: let JavaScript try
-                // the next configured server through the existing fallback path.
-                call.reject(message)
-            } else {
-                // Playback failed after startup had already resolved open().
-                instance?.notifyListeners(
-                    "failed",
-                    com.getcapacitor.JSObject().put("message", message)
-                )
-            }
-        }
-
-        private fun failPendingPlayback(message: String) {
-            clearPendingCall()?.reject(message)
+            // A stream error must never close the player or trigger automatic
+            // server fallback/navigation. Resolve the launch request and keep
+            // the native player screen open until the user presses Exit.
+            clearPendingCall()?.resolve()
+            instance?.notifyListeners(
+                "failed",
+                com.getcapacitor.JSObject().put("message", message)
+            )
         }
     }
 }
