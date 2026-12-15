@@ -23,9 +23,8 @@ class ChicoZaaPlayerPlugin : Plugin() {
         }
 
         try {
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, url)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                data = android.net.Uri.parse(url)
                 setPackage(TDM_PACKAGE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
