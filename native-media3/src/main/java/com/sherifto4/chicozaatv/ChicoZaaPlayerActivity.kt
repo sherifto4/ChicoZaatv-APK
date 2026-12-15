@@ -93,13 +93,14 @@ class ChicoZaaPlayerActivity : Activity() {
 
         val url = intent.getStringExtra(EXTRA_URL)
         val kind = intent.getStringExtra(EXTRA_KIND) ?: "file"
+        buildPlayerUi()
         if (url.isNullOrBlank()) {
             ChicoZaaPlayerPlugin.playbackFailed("رابط الفيديو فارغ")
-            finish()
+            timeLabel.text = "رابط الفيديو غير متاح — اضغط خروج للرجوع"
+            setControlsVisible(true)
             return
         }
 
-        buildPlayerUi()
         try {
             val httpFactory = DefaultHttpDataSource.Factory()
                 .setUserAgent("Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
