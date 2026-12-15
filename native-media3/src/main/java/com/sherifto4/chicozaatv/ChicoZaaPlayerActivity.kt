@@ -58,6 +58,7 @@ class ChicoZaaPlayerActivity : Activity() {
     private var startVolume = 0
     private var startBrightness = 0.5f
     private var startupReady = false
+    private var userRequestedClose = false
 
     private val hideControls = Runnable { if (!locked) setControlsVisible(false) }
     private val startupTimeout = Runnable {
@@ -161,7 +162,7 @@ class ChicoZaaPlayerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val back = makeButton("‹", 30).apply { setOnClickListener { finish() } }
+        val back = makeButton("‹", 30).apply { setOnClickListener { closePlayer() } }
         val title = TextView(this).apply {
             text = "ChicoZaa"
             setTextColor(Color.WHITE)
@@ -519,7 +520,18 @@ class ChicoZaaPlayerActivity : Activity() {
         }
     }
 
+    private fun closePlayer() {
+        userRequestedClose = true
+        finish()
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        closePlayer()
+    }
+
     override fun onDestroy() {
+        if (userRequestedClose) ChicoZaaPlayerPlugin.playbackClosed()
         handler.removeCallbacksAndMessages(null)
         playerView.player = null
         exoPlayer?.release()
