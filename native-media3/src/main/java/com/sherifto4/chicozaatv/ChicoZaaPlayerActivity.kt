@@ -306,9 +306,9 @@ class ChicoZaaPlayerActivity : Activity() {
             }
         }
         val forward = makeButton("10↷", 21).apply { setOnClickListener { seekBy(10000) } }
-        centerRow.addView(rewind)
-        centerRow.addView(playButton)
-        centerRow.addView(forward)
+        centerControls.addView(rewind)
+        centerControls.addView(playButton)
+        centerControls.addView(forward)
         root.addView(centerControls, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
         setContentView(root)
