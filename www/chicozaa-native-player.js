@@ -25,10 +25,13 @@
         }
         if (nativePlugin && !closeListenerAttached && typeof nativePlugin.addListener === 'function') {
             closeListenerAttached = true;
-            nativePlugin.addListener('closed', function () {
-                // The native Activity has closed; return the WebView to the channel list.
+            const returnToChannels = function () {
                 if (typeof window.goBack === 'function') window.goBack();
-            });
+            };
+            nativePlugin.addListener('closed', returnToChannels);
+            // A stream can fail after Media3 has already reported startup success.
+            // In that case there is no pending open() promise to reject.
+            nativePlugin.addListener('failed', returnToChannels);
         }
         return nativePlugin;
     }
