@@ -1,7 +1,8 @@
-
 package com.sherifto4.chicozaatv
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
@@ -13,6 +14,7 @@ class ChicoZaaPlayerPlugin : Plugin() {
     @PluginMethod
     fun open(call: PluginCall) {
         val url = call.getString("url")?.trim()
+        val kind = call.getString("kind")?.trim()?.lowercase() ?: "file"
 
         if (url.isNullOrEmpty() ||
             !(url.startsWith("https://") || url.startsWith("http://"))
@@ -21,19 +23,57 @@ class ChicoZaaPlayerPlugin : Plugin() {
             return
         }
 
+        if (pendingCall != null) {
+            call.reject("مشغل فيديو آخر قيد التشغيل")
+            return
+        }
+
+        pendingCall = call
+        timeoutRunnable = Runnable {
+            failPendingPlayback("انتهت مهلة بدء تشغيل الفيديو")
+        }
+        handler.postDelayed(timeoutRunnable!!, START_TIMEOUT_MS)
+
         try {
-            val intent = Intent(
-                context,
-                ChicoZaaPlayerActivity::class.java
-            ).apply {
+            val intent = Intent(context, ChicoZaaPlayerActivity::class.java).apply {
                 putExtra(ChicoZaaPlayerActivity.EXTRA_URL, url)
+                putExtra(ChicoZaaPlayerActivity.EXTRA_KIND, kind)
             }
-
             context.startActivity(intent)
-            call.resolve()
-
         } catch (error: Exception) {
-            call.reject("تعذر تشغيل مشغل الفيديو", error)
+            failPendingPlayback("تعذر فتح مشغل الفيديو: " + (error.message ?: ""))
+        }
+    }
+
+    companion object {
+        private const val START_TIMEOUT_MS = 20000L
+        private val handler = Handler(Looper.getMainLooper())
+
+        @Volatile
+        private var pendingCall: PluginCall? = null
+
+        private var timeoutRunnable: Runnable? = null
+
+        private fun clearPendingCall(): PluginCall? {
+            timeoutRunnable?.let { handler.removeCallbacks(it) }
+            timeoutRunnable = null
+            val call = pendingCall
+            pendingCall = null
+            return call
+        }
+
+        @JvmStatic
+        fun playbackStarted() {
+            clearPendingCall()?.resolve()
+        }
+
+        @JvmStatic
+        fun playbackFailed(message: String) {
+            failPendingPlayback(message)
+        }
+
+        private fun failPendingPlayback(message: String) {
+            clearPendingCall()?.reject(message)
         }
     }
 }
