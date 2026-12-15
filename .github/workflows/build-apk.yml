@@ -1,3 +1,4 @@
+
 name: Build ChicoZaa Android APK
 
 on:
@@ -47,6 +48,11 @@ jobs:
         run: |
           set -e
           python3 native-media3/install-media3.py
+
+      - name: Connect Native Player to Android Web Copy
+        run: |
+          set -e
+          python3 native-media3/connect-player.py
 
       - name: Install ImageMagick
         run: |
