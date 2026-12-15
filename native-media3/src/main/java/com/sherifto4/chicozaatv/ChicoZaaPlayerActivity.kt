@@ -64,7 +64,8 @@ class ChicoZaaPlayerActivity : Activity() {
     private val startupTimeout = Runnable {
         if (!startupReady) {
             ChicoZaaPlayerPlugin.playbackFailed("انتهت مهلة تحميل الفيديو")
-            finish()
+            if (::timeLabel.isInitialized) timeLabel.text = "انتهت مهلة التحميل — اضغط خروج للرجوع"
+            if (::controls.isInitialized) setControlsVisible(true)
         }
     }
     private val updateProgress = object : Runnable {
@@ -124,8 +125,11 @@ class ChicoZaaPlayerActivity : Activity() {
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayButton()
                 override fun onPlayerError(error: PlaybackException) {
-                    ChicoZaaPlayerPlugin.playbackFailed("تعذر تشغيل الفيديو: ${error.message ?: "خطأ غير معروف"}")
-                    finish()
+                    val message = "تعذر تشغيل الفيديو: ${error.message ?: "خطأ غير معروف"}"
+                    ChicoZaaPlayerPlugin.playbackFailed(message)
+                    player.playWhenReady = false
+                    timeLabel.text = "تعذر التشغيل — اضغط خروج للرجوع"
+                    setControlsVisible(true)
                 }
             })
 
@@ -138,8 +142,10 @@ class ChicoZaaPlayerActivity : Activity() {
             handler.postDelayed(startupTimeout, 18000)
             handler.post(updateProgress)
         } catch (error: Exception) {
-            ChicoZaaPlayerPlugin.playbackFailed("تعذر تجهيز الفيديو: ${error.message ?: "خطأ غير معروف"}")
-            finish()
+            val message = "تعذر تجهيز الفيديو: ${error.message ?: "خطأ غير معروف"}"
+            ChicoZaaPlayerPlugin.playbackFailed(message)
+            if (::timeLabel.isInitialized) timeLabel.text = "تعذر تجهيز الفيديو — اضغط خروج للرجوع"
+            if (::controls.isInitialized) setControlsVisible(true)
         }
     }
 
