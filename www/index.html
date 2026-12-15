@@ -1288,25 +1288,40 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             const playerContainer = document.getElementById('playerContainer');
 
             if (currentSection === 'player') {
+                // Change the visible screen immediately; never wait for player cleanup.
+                currentSection = 'section';
                 document.body.classList.remove('player-open');
                 clearPlaybackControlsTimer();
-                cleanupPlayer().then(() => {
+                if (playerContainer) {
                     playerContainer.style.display = 'none';
-                    playerContainer.classList.remove('active');
-                    playerContainer.classList.remove('player-controls-hidden');
-                    channelsList.classList.remove('hidden');
-                    newsList.classList.add('hidden');
-                    categoriesList.classList.add('hidden');
-                    currentSection = 'section';
-                    if (document.fullscreenElement) {
-                        document.exitFullscreen().catch(() => {});
-                    }
-                    if (screen.orientation && screen.orientation.unlock) {
-                        screen.orientation.unlock().catch(() => {});
-                    }
-                    // Restore the main navigation after the player has fully closed.
-                    updateBackButton();
+                    playerContainer.classList.remove('active', 'player-controls-hidden');
+                }
+                channelsList.classList.remove('hidden');
+                newsList.classList.add('hidden');
+                categoriesList.classList.add('hidden');
+
+                // Restore legacy elements for the next Embed/browser playback only.
+                const legacyPlyr = playerContainer && playerContainer.querySelector('.plyr');
+                const legacyServers = document.getElementById('serverSelection');
+                const legacyBack = document.getElementById('playerBackBtn');
+                if (legacyPlyr) legacyPlyr.style.display = '';
+                [legacyServers, legacyBack].forEach(element => {
+                    if (!element) return;
+                    element.style.display = '';
+                    element.style.visibility = '';
+                    element.style.pointerEvents = '';
+                    element.style.opacity = '';
                 });
+                hideSpinner();
+
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                if (screen.orientation && screen.orientation.unlock) {
+                    screen.orientation.unlock().catch(() => {});
+                }
+                // Cleanup runs in the background and cannot block navigation.
+                cleanupPlayer().catch(error => console.warn('Player cleanup failed:', error));
             } else if (currentSection === 'section') {
                 channelsList.classList.add('hidden');
                 newsList.classList.add('hidden');
@@ -1315,6 +1330,8 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             }
             updateBackButton();
         }
+        // Expose navigation to the native Media3 bridge.
+        window.goBack = goBack;
 
         function parseMatchTime(timeStr, currentDate) {
             if (!timeStr || typeof timeStr !== 'string') return null;
@@ -1715,7 +1732,9 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             }
             clearTimeout(fallbackTimeout);
             hideSpinner();
-            // No disruptive error overlay: keep the last player surface quiet.
+            // All stream servers failed: leave the black native-player surface and
+            // return the user to the channel list.
+            if (currentSection === 'player') goBack();
         }
 
         function getStreamKind(url) {
