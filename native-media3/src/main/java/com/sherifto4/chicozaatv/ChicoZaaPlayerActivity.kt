@@ -1,125 +1,376 @@
 package com.sherifto4.chicozaatv
 
 import android.app.Activity
+import android.content.Context
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.SeekBar
+import android.widget.TextView
+import android.graphics.Color
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 class ChicoZaaPlayerActivity : Activity() {
 
     private var exoPlayer: ExoPlayer? = null
+    private lateinit var playerView: PlayerView
+    private lateinit var controls: LinearLayout
+    private lateinit var seekBar: SeekBar
+    private lateinit var timeLabel: TextView
+    private lateinit var playButton: ImageButton
+    private lateinit var lockButton: ImageButton
+    private lateinit var root: FrameLayout
+    private val handler = Handler(Looper.getMainLooper())
+    private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    private var controlsVisible = true
+    private var locked = false
+    private var dragging = false
+    private var gestureStartY = 0f
+    private var gestureStartX = 0f
+    private var gestureMode = 0
+    private var startVolume = 0
+    private var startBrightness = 0.5f
+    private var startupReady = false
+
+    private val hideControls = Runnable { if (!locked) setControlsVisible(false) }
+    private val startupTimeout = Runnable {
+        if (!startupReady) {
+            ChicoZaaPlayerPlugin.playbackFailed("انتهت مهلة تحميل الفيديو")
+            finish()
+        }
+    }
+    private val updateProgress = object : Runnable {
+        override fun run() {
+            val p = exoPlayer
+            if (p != null && !dragging) {
+                val duration = p.duration.coerceAtLeast(0L)
+                val position = p.currentPosition.coerceAtLeast(0L)
+                seekBar.progress = if (duration > 0) ((position * 1000L) / duration).toInt() else 0
+                timeLabel.text = "${formatTime(position)} / ${if (duration > 0) formatTime(duration) else "LIVE"}"
+            }
+            handler.postDelayed(this, 500)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        window.decorView.systemUiVisibility =
-            (
-                View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             )
 
         val url = intent.getStringExtra(EXTRA_URL)
         val kind = intent.getStringExtra(EXTRA_KIND) ?: "file"
-
         if (url.isNullOrBlank()) {
             ChicoZaaPlayerPlugin.playbackFailed("رابط الفيديو فارغ")
             finish()
             return
         }
 
-        val playerView = PlayerView(this).apply {
-            useController = true
-            controllerShowTimeoutMs = 3000
-            setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-        setContentView(playerView)
-
+        buildPlayerUi()
         try {
             val httpFactory = DefaultHttpDataSource.Factory()
-                .setUserAgent(
-                    "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 " +
-                        "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
-                )
+                .setUserAgent("Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000)
                 .setReadTimeoutMs(30000)
-
-            val mediaSourceFactory = DefaultMediaSourceFactory(this)
-                .setDataSourceFactory(httpFactory)
-
-            val player = ExoPlayer.Builder(this)
-                .setMediaSourceFactory(mediaSourceFactory)
-                .build()
-
+            val mediaSourceFactory = DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory)
+            val player = ExoPlayer.Builder(this).setMediaSourceFactory(mediaSourceFactory).build()
             exoPlayer = player
             playerView.player = player
-
             player.addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState == Player.STATE_READY) {
+                        startupReady = true
+                        handler.removeCallbacks(startupTimeout)
                         ChicoZaaPlayerPlugin.playbackStarted()
+                        updatePlayButton()
+                        scheduleHide()
+                    }
+                    if (playbackState == Player.STATE_BUFFERING) {
+                        timeLabel.text = "جارٍ التحميل..."
                     }
                 }
-
+                override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayButton()
                 override fun onPlayerError(error: PlaybackException) {
-                    ChicoZaaPlayerPlugin.playbackFailed(
-                        "تعذر تشغيل الفيديو: " +
-                            (error.message ?: "خطأ غير معروف")
-                    )
+                    ChicoZaaPlayerPlugin.playbackFailed("تعذر تشغيل الفيديو: ${error.message ?: "خطأ غير معروف"}")
                     finish()
                 }
             })
 
-            val mediaItemBuilder = MediaItem.Builder().setUri(url)
-            val mimeType = resolveMimeType(url, kind)
-            if (mimeType != null) mediaItemBuilder.setMimeType(mimeType)
-
-            player.setMediaItem(mediaItemBuilder.build())
+            val item = MediaItem.Builder().setUri(url).apply {
+                resolveMimeType(url, kind)?.let { setMimeType(it) }
+            }.build()
+            player.setMediaItem(item)
             player.prepare()
             player.playWhenReady = true
+            handler.postDelayed(startupTimeout, 18000)
+            handler.post(updateProgress)
         } catch (error: Exception) {
-            ChicoZaaPlayerPlugin.playbackFailed(
-                "تعذر تجهيز الفيديو: " + (error.message ?: "خطأ غير معروف")
-            )
+            ChicoZaaPlayerPlugin.playbackFailed("تعذر تجهيز الفيديو: ${error.message ?: "خطأ غير معروف"}")
             finish()
         }
     }
+
+    private fun buildPlayerUi() {
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        playerView = PlayerView(this).apply {
+            useController = false
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        }
+        root.addView(playerView)
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(0x99000000.toInt())
+        }
+        val back = makeButton("‹", 34)
+        back.setOnClickListener { finish() }
+        val title = TextView(this).apply {
+            text = "ChicoZaa Player"
+            setTextColor(Color.WHITE)
+            textSize = 17f
+            setPadding(dp(12), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val settings = makeButton("⚙", 25)
+        settings.setOnClickListener { showSettingsMenu(settings) }
+        top.addView(back); top.addView(title); top.addView(settings)
+        root.addView(top, FrameLayout.LayoutParams(-1, dp(58), Gravity.TOP))
+
+        controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(12))
+            setBackgroundColor(0xB8000000.toInt())
+        }
+        seekBar = SeekBar(this).apply {
+            max = 1000
+            setPadding(0, 0, 0, 0)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(seekBar: SeekBar?) { dragging = true; handler.removeCallbacks(hideControls) }
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    val p = exoPlayer
+                    if (p != null && p.duration > 0) p.seekTo(p.duration * (this@ChicoZaaPlayerActivity.seekBar.progress / 1000f).toLong())
+                    dragging = false
+                    scheduleHide()
+                }
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        val p = exoPlayer
+                        if (p != null && p.duration > 0) timeLabel.text = "${formatTime(p.duration * progress / 1000L)} / ${formatTime(p.duration)}"
+                    }
+                }
+            })
+        }
+        controls.addView(seekBar, LinearLayout.LayoutParams(-1, dp(34)))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val rewind = makeButton("↶10", 19).apply { setOnClickListener { seekBy(-10000) } }
+        playButton = makeButton("▶", 27).apply { setOnClickListener { exoPlayer?.let { if (it.isPlaying) it.pause() else it.play() }; updatePlayButton(); scheduleHide() } }
+        val forward = makeButton("10↷", 19).apply { setOnClickListener { seekBy(10000) } }
+        timeLabel = TextView(this).apply {
+            text = "00:00 / LIVE"; setTextColor(Color.WHITE); textSize = 12f
+            setPadding(dp(8), 0, dp(4), 0)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val speed = makeButton("1×", 17).apply { setOnClickListener { showSpeedMenu(this) } }
+        lockButton = makeButton("🔓", 18).apply {
+            setOnClickListener { locked = !locked; text = if (locked) "🔒" else "🔓"; setControlsVisible(!locked) }
+        }
+        row.addView(rewind); row.addView(playButton); row.addView(forward)
+        row.addView(timeLabel); row.addView(speed); row.addView(lockButton)
+        controls.addView(row)
+        root.addView(controls, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        setContentView(root)
+        setControlsVisible(true)
+
+        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (!locked) setControlsVisible(!controlsVisible)
+                return true
+            }
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (!locked) {
+                    val width = playerView.width.toFloat()
+                    seekBy(if (e.x < width / 2f) -10000 else 10000)
+                    setControlsVisible(true)
+                    scheduleHide()
+                }
+                return true
+            }
+        })
+        playerView.setOnTouchListener { _, event ->
+            detector.onTouchEvent(event)
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    gestureStartX = event.x; gestureStartY = event.y; gestureMode = 0
+                    startVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    startBrightness = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - gestureStartX
+                    val dy = event.y - gestureStartY
+                    if (gestureMode == 0 && abs(dy) > dp(18) && abs(dy) > abs(dx) * 1.25f) {
+                        gestureMode = if (gestureStartX < playerView.width / 2f) 1 else 2
+                    }
+                    if (gestureMode != 0) {
+                        val fraction = (-dy / max(1f, playerView.height.toFloat())).coerceIn(-1f, 1f)
+                        if (gestureMode == 1) {
+                            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (startVolume + fraction * maxVolume).toInt().coerceIn(0, maxVolume), 0)
+                        } else {
+                            val lp = window.attributes
+                            lp.screenBrightness = (startBrightness + fraction).coerceIn(0.02f, 1f)
+                            window.attributes = lp
+                        }
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    private fun showSettingsMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add("مسار الصوت").setOnMenuItemClickListener { showTrackMenu(C.TRACK_TYPE_AUDIO); true }
+        menu.menu.add("الترجمة").setOnMenuItemClickListener { showTrackMenu(C.TRACK_TYPE_TEXT); true }
+        menu.menu.add("إيقاف الترجمة").setOnMenuItemClickListener {
+            exoPlayer?.let { p -> p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build() }
+            true
+        }
+        menu.menu.add("ملء الشاشة").setOnMenuItemClickListener {
+            playerView.resizeMode = if (playerView.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            true
+        }
+        menu.show()
+        scheduleHide()
+    }
+
+    private fun showTrackMenu(type: Int) {
+        val p = exoPlayer ?: return
+        val menu = PopupMenu(this, if (::controls.isInitialized) controls else playerView)
+        var found = false
+        for (group in p.currentTracks.groups) {
+            if (group.type != type) continue
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                found = true
+                val format = group.getTrackFormat(i)
+                val label = format.label ?: format.language ?: if (type == C.TRACK_TYPE_AUDIO) "Audio ${i + 1}" else "Subtitle ${i + 1}"
+                menu.menu.add(label).setOnMenuItemClickListener {
+                    val params = p.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(type, false)
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(i)))
+                        .build()
+                    p.trackSelectionParameters = params
+                    true
+                }
+            }
+        }
+        if (!found) menu.menu.add(if (type == C.TRACK_TYPE_AUDIO) "لا توجد مسارات صوت إضافية" else "لا توجد ترجمة مدمجة").isEnabled = false
+        menu.show()
+        scheduleHide()
+    }
+
+    private fun showSpeedMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { rate ->
+            menu.menu.add("${rate}×").setOnMenuItemClickListener {
+                exoPlayer?.setPlaybackParameters(PlaybackParameters(rate))
+                true
+            }
+        }
+        menu.show()
+        scheduleHide()
+    }
+
+    private fun makeButton(label: String, size: Int): TextView {
+        return TextView(this).apply {
+            text = label; textSize = size.toFloat(); setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER; minWidth = dp(42); minHeight = dp(42)
+            setPadding(dp(5), dp(3), dp(5), dp(3))
+            isClickable = true; isFocusable = true
+        }
+    }
+
+    private fun updatePlayButton() {
+        if (::playButton.isInitialized) playButton.text = if (exoPlayer?.isPlaying == true) "Ⅱ" else "▶"
+    }
+
+    private fun seekBy(delta: Long) {
+        exoPlayer?.let { p -> if (p.duration > 0) p.seekTo((p.currentPosition + delta).coerceIn(0L, p.duration)) }
+        scheduleHide()
+    }
+
+    private fun setControlsVisible(visible: Boolean) {
+        controlsVisible = visible
+        if (::controls.isInitialized) controls.visibility = if (visible && !locked) View.VISIBLE else View.GONE
+        if (visible && !locked) scheduleHide() else handler.removeCallbacks(hideControls)
+    }
+
+    private fun scheduleHide() {
+        handler.removeCallbacks(hideControls)
+        if (!locked) handler.postDelayed(hideControls, 3000)
+    }
+
+    private fun formatTime(ms: Long): String {
+        val seconds = (ms / 1000L).coerceAtLeast(0)
+        return String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun resolveMimeType(url: String, kind: String): String? {
         val normalizedKind = kind.lowercase(Locale.ROOT)
         if (normalizedKind == "hls") return MimeTypes.APPLICATION_M3U8
         if (normalizedKind == "dash") return MimeTypes.APPLICATION_MPD
-
         val path = Uri.parse(url).path.orEmpty().lowercase(Locale.ROOT)
         return when {
             path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
             path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
-            path.endsWith(".ism") || path.endsWith(".isml") ->
-                MimeTypes.APPLICATION_SS
+            path.endsWith(".ism") || path.endsWith(".isml") -> MimeTypes.APPLICATION_SS
             else -> null
         }
     }
 
-    override fun onStop() {
-        super.onStop()
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        playerView.player = null
         exoPlayer?.release()
         exoPlayer = null
+        super.onDestroy()
     }
 
     companion object {
