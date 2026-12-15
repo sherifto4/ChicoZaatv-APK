@@ -29,9 +29,8 @@
                 if (typeof window.goBack === 'function') window.goBack();
             };
             nativePlugin.addListener('closed', returnToChannels);
-            // A stream can fail after Media3 has already reported startup success.
-            // In that case there is no pending open() promise to reject.
-            nativePlugin.addListener('failed', returnToChannels);
+            // Playback failures are reported inside the native player.
+            // Only an explicit user close returns to the channel list.
         }
         return nativePlugin;
     }
