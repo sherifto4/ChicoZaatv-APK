@@ -14,20 +14,20 @@ html = INDEX.read_text(encoding="utf-8")
 # Native Media3 owns direct media playback. Do not briefly expose the legacy
 # Plyr controls while the native Activity is being opened. Embed playback keeps
 # its original browser controls.
-legacy_controls = "            showSpinner();\\n            showPlaybackControls();\\n\\n            const videoElement"
+legacy_controls = "            showSpinner();\n            showPlaybackControls();\n\n            const videoElement"
 if html.count(legacy_controls) != 1:
     raise SystemExit("Could not safely locate legacy player controls.")
 html = html.replace(
     legacy_controls,
-    "            showSpinner();\\n\\n            const videoElement",
+    "            showSpinner();\n\n            const videoElement",
     1,
 )
-embed_controls = "                if (kind === 'embed') {\\n                    videoElement.style.display = 'none';"
+embed_controls = "                if (kind === 'embed') {\n                    videoElement.style.display = 'none';"
 if html.count(embed_controls) != 1:
     raise SystemExit("Could not safely locate Embed controls.")
 html = html.replace(
     embed_controls,
-    "                if (kind === 'embed') {\\n                    showPlaybackControls();\\n                    videoElement.style.display = 'none';",
+    "                if (kind === 'embed') {\n                    showPlaybackControls();\n                    videoElement.style.display = 'none';",
     1,
 )
 function_marker = "async function switchServer(serverKey, automatic = false)"
