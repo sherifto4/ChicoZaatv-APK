@@ -2,6 +2,7 @@
     'use strict';
     const PLUGIN_NAME = 'ChicoZaaPlayer';
     let nativePlugin = null;
+    let closeListenerAttached = false;
     function getCapacitor() { return window.Capacitor || null; }
     function isAndroidNative() {
         const capacitor = getCapacitor();
@@ -21,6 +22,13 @@
             // registerPlugin() is an @capacitor/core module export.
             nativePlugin = capacitor.Plugins && capacitor.Plugins[PLUGIN_NAME]
                 ? capacitor.Plugins[PLUGIN_NAME] : null;
+        }
+        if (nativePlugin && !closeListenerAttached && typeof nativePlugin.addListener === 'function') {
+            closeListenerAttached = true;
+            nativePlugin.addListener('closed', function () {
+                // The native Activity has closed; return the WebView to the channel list.
+                if (typeof window.goBack === 'function') window.goBack();
+            });
         }
         return nativePlugin;
     }
