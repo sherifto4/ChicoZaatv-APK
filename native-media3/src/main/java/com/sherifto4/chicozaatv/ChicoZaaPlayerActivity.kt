@@ -180,13 +180,7 @@ class ChicoZaaPlayerActivity : Activity() {
                 }
             })
 
-            val item = MediaItem.Builder().setUri(url).apply {
-                resolveMimeType(url, kind)?.let { setMimeType(it) }
-            }.build()
-            player.setMediaItem(item)
-            player.prepare()
-            player.playWhenReady = true
-            handler.postDelayed(startupTimeout, 45000)
+            loadStream(url, kind)
             handler.post(updateProgress)
         } catch (error: Exception) {
             val message = "تعذر تجهيز الفيديو: ${error.message ?: "خطأ غير معروف"}"
@@ -194,6 +188,23 @@ class ChicoZaaPlayerActivity : Activity() {
             if (::timeLabel.isInitialized) timeLabel.text = "تعذر تجهيز الفيديو — اضغط خروج للرجوع"
             if (::controls.isInitialized) setControlsVisible(true)
         }
+    }
+
+    private fun loadStream(url: String, kind: String) {
+        val player = exoPlayer ?: return
+        startupReady = false
+        formatFallbackIndex = 0
+        handler.removeCallbacks(startupTimeout)
+        timeLabel.text = "جارٍ الاتصال بالسيرفر..."
+        player.playWhenReady = false
+        val item = MediaItem.Builder().setUri(url).apply {
+            resolveMimeType(url, kind)?.let { setMimeType(it) }
+        }.build()
+        player.setMediaItem(item, true)
+        player.prepare()
+        player.playWhenReady = true
+        handler.postDelayed(startupTimeout, 45000)
+        setControlsVisible(false)
     }
 
     private fun buildPlayerUi() {
@@ -605,11 +616,10 @@ class ChicoZaaPlayerActivity : Activity() {
         @Volatile private var activeInstance: ChicoZaaPlayerActivity? = null
 
         @JvmStatic
-        fun closeForServerSwitch() {
-            activeInstance?.let { current ->
-                current.userRequestedClose = false
-                current.finish()
-            }
+        fun switchActiveStream(url: String, kind: String): Boolean {
+            val current = activeInstance ?: return false
+            current.runOnUiThread { current.loadStream(url, kind) }
+            return true
         }
 
         const val EXTRA_URL = "chicozaa_media_url"
