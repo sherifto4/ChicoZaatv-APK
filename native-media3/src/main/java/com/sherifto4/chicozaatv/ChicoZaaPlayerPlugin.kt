@@ -34,8 +34,7 @@ class ChicoZaaPlayerPlugin : Plugin() {
 
         pendingCall = call
         try {
-            // Replace the failed native player without emitting the user-close event.
-            ChicoZaaPlayerActivity.closeForServerSwitch()
+            // Open the native player for the first stream in this playback session.
             val intent = Intent(context, ChicoZaaPlayerActivity::class.java).apply {
                 putExtra(ChicoZaaPlayerActivity.EXTRA_URL, url)
                 putExtra(ChicoZaaPlayerActivity.EXTRA_KIND, kind)
