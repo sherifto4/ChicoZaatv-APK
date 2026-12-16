@@ -46,6 +46,21 @@ class ChicoZaaPlayerPlugin : Plugin() {
         }
     }
 
+    @PluginMethod
+    fun switchStream(call: PluginCall) {
+        val url = call.getString("url")?.trim()
+        val kind = call.getString("kind")?.trim()?.lowercase() ?: "file"
+        if (url.isNullOrEmpty() || !(url.startsWith("https://") || url.startsWith("http://"))) {
+            call.reject("رابط الفيديو غير صالح")
+            return
+        }
+        if (ChicoZaaPlayerActivity.switchActiveStream(url, kind)) {
+            call.resolve()
+        } else {
+            call.reject("جلسة المشغل غير متاحة")
+        }
+    }
+
     companion object {
         @Volatile private var instance: ChicoZaaPlayerPlugin? = null
         private val handler = Handler(Looper.getMainLooper())
