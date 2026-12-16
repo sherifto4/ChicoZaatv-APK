@@ -29,8 +29,11 @@
                 if (typeof window.goBack === 'function') window.goBack();
             };
             nativePlugin.addListener('closed', returnToChannels);
-            // Playback failures are reported inside the native player.
-            // Only an explicit user close returns to the channel list.
+            nativePlugin.addListener('failed', function (event) {
+                if (typeof window.__chicozaaTryNextServer === 'function') {
+                    window.__chicozaaTryNextServer(event && event.message);
+                }
+            });
         }
         return nativePlugin;
     }
