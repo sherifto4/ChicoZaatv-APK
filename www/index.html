@@ -1636,15 +1636,35 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
         }
 
         function setLegacyPlayerUiVisible(playerContainer, visible) {
+            // A body-level lock prevents any later Plyr initialization or CSS rule
+            // from flashing the legacy controls over the native Media3 screen.
+            document.body.classList.toggle('chicozaa-native-media3-mode', !visible);
+
+            if (!document.getElementById('chicozaa-native-media3-hide-style')) {
+                const style = document.createElement('style');
+                style.id = 'chicozaa-native-media3-hide-style';
+                style.textContent = `
+                    body.chicozaa-native-media3-mode #playerContainer .plyr,
+                    body.chicozaa-native-media3-mode #serverSelection,
+                    body.chicozaa-native-media3-mode #playerBackBtn {
+                        display: none !important;
+                        visibility: hidden !important;
+                        pointer-events: none !important;
+                        opacity: 0 !important;
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+
             const legacyPlyr = playerContainer && playerContainer.querySelector('.plyr');
             const legacyServers = document.getElementById('serverSelection');
             const legacyBack = document.getElementById('playerBackBtn');
             [legacyPlyr, legacyServers, legacyBack].forEach(element => {
                 if (!element) return;
-                element.style.display = visible ? '' : 'none';
-                element.style.visibility = visible ? '' : 'hidden';
-                element.style.pointerEvents = visible ? '' : 'none';
-                element.style.opacity = visible ? '' : '0';
+                element.style.setProperty('display', visible ? '' : 'none', visible ? '' : 'important');
+                element.style.setProperty('visibility', visible ? '' : 'hidden', visible ? '' : 'important');
+                element.style.setProperty('pointer-events', visible ? '' : 'none', visible ? '' : 'important');
+                element.style.setProperty('opacity', visible ? '' : '0', visible ? '' : 'important');
             });
         }
 
