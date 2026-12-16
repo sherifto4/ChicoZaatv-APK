@@ -905,6 +905,7 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
     <script src="https://cdn.jsdelivr.net/npm/dash.js@4.7.0/dist/dash.all.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.7.8/dist/shaka-player.compiled.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.min.js"></script>
+    <script src="./chicozaa-native-player.js"></script>
     <script>
      // Firebase project configuration
         // Supabase backend adapter. Public app is read-only; stream URLs remain external.
@@ -1287,25 +1288,30 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             const playerContainer = document.getElementById('playerContainer');
 
             if (currentSection === 'player') {
+                // Change the visible screen immediately; never wait for player cleanup.
+                currentSection = 'section';
                 document.body.classList.remove('player-open');
                 clearPlaybackControlsTimer();
-                cleanupPlayer().then(() => {
+                if (playerContainer) {
                     playerContainer.style.display = 'none';
-                    playerContainer.classList.remove('active');
-                    playerContainer.classList.remove('player-controls-hidden');
-                    channelsList.classList.remove('hidden');
-                    newsList.classList.add('hidden');
-                    categoriesList.classList.add('hidden');
-                    currentSection = 'section';
-                    if (document.fullscreenElement) {
-                        document.exitFullscreen().catch(() => {});
-                    }
-                    if (screen.orientation && screen.orientation.unlock) {
-                        screen.orientation.unlock().catch(() => {});
-                    }
-                    // Restore the main navigation after the player has fully closed.
-                    updateBackButton();
-                });
+                    playerContainer.classList.remove('active', 'player-controls-hidden');
+                }
+                channelsList.classList.remove('hidden');
+                newsList.classList.add('hidden');
+                categoriesList.classList.add('hidden');
+
+                // Keep legacy controls hidden after leaving Media3.
+                // Browser/Embed playback restores them only when that path is selected.
+                hideSpinner();
+
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                if (screen.orientation && screen.orientation.unlock) {
+                    screen.orientation.unlock().catch(() => {});
+                }
+                // Cleanup runs in the background and cannot block navigation.
+                cleanupPlayer().catch(error => console.warn('Player cleanup failed:', error));
             } else if (currentSection === 'section') {
                 channelsList.classList.add('hidden');
                 newsList.classList.add('hidden');
@@ -1314,6 +1320,8 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             }
             updateBackButton();
         }
+        // Expose navigation to the native Media3 bridge.
+        window.goBack = goBack;
 
         function parseMatchTime(timeStr, currentDate) {
             if (!timeStr || typeof timeStr !== 'string') return null;
@@ -1627,11 +1635,57 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             } catch (error) { console.error('Supabase read error:', error); }
         }
 
+        function setLegacyPlayerUiVisible(playerContainer, visible) {
+            // A body-level lock prevents any later Plyr initialization or CSS rule
+            // from flashing the legacy controls over the native Media3 screen.
+            document.body.classList.toggle('chicozaa-native-media3-mode', !visible);
+
+            if (!document.getElementById('chicozaa-native-media3-hide-style')) {
+                const style = document.createElement('style');
+                style.id = 'chicozaa-native-media3-hide-style';
+                style.textContent = `
+                    body.chicozaa-native-media3-mode #playerContainer .plyr,
+                    body.chicozaa-native-media3-mode #serverSelection,
+                    body.chicozaa-native-media3-mode #playerBackBtn {
+                        display: none !important;
+                        visibility: hidden !important;
+                        pointer-events: none !important;
+                        opacity: 0 !important;
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+
+            const legacyPlyr = playerContainer && playerContainer.querySelector('.plyr');
+            const legacyServers = document.getElementById('serverSelection');
+            const legacyBack = document.getElementById('playerBackBtn');
+            [legacyPlyr, legacyServers, legacyBack].forEach(element => {
+                if (!element) return;
+                element.style.setProperty('display', visible ? '' : 'none', visible ? '' : 'important');
+                element.style.setProperty('visibility', visible ? '' : 'hidden', visible ? '' : 'important');
+                element.style.setProperty('pointer-events', visible ? '' : 'none', visible ? '' : 'important');
+                element.style.setProperty('opacity', visible ? '' : '0', visible ? '' : 'important');
+            });
+        }
+
         async function playStream(streamData) {
             const categoriesList = document.getElementById('categoriesList');
             const channelsList = document.getElementById('channelsList');
             const newsList = document.getElementById('newsList');
             const playerContainer = document.getElementById('playerContainer');
+
+            const lastWorkingServer = localStorage.getItem(`lastWorkingServer_${streamData.name}`) || 'url';
+            const firstServer = lastWorkingServer in streamData && isValidUrl(streamData[lastWorkingServer]) ? lastWorkingServer : (serverOrder.find(key => streamData[key] && isValidUrl(streamData[key])) || 'url');
+            const firstUrl = streamData[firstServer];
+            const firstKind = getStreamKind(firstUrl || '');
+            const useNativePlayer = !!(
+                firstKind !== 'embed' &&
+                window.ChicoZaaNativePlayer &&
+                window.ChicoZaaNativePlayer.canPlay(firstUrl, firstKind)
+            );
+
+            // Decide which player UI is allowed before displaying the player screen.
+            setLegacyPlayerUiVisible(playerContainer, !useNativePlayer);
 
             currentSection = 'player';
             document.body.classList.add('player-open');
@@ -1646,14 +1700,15 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             attemptedServers = new Set();
             updateBackButton();
 
-            showSpinner();
-            showPlaybackControls();
-            createServerButtons();
+            if (useNativePlayer) {
+                hideSpinner();
+            } else {
+                showSpinner();
+                showPlaybackControls();
+                createServerButtons();
+            }
 
             // Keep the app shell and bottom navigation available; do not force fullscreen.
-
-            const lastWorkingServer = localStorage.getItem(`lastWorkingServer_${streamData.name}`) || 'url';
-            const firstServer = lastWorkingServer in streamData && isValidUrl(streamData[lastWorkingServer]) ? lastWorkingServer : (serverOrder.find(key => streamData[key] && isValidUrl(streamData[key])) || 'url');
             await switchServer(firstServer);
             handleOrientationChange();
         }
@@ -1714,8 +1769,12 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             }
             clearTimeout(fallbackTimeout);
             hideSpinner();
-            // No disruptive error overlay: keep the last player surface quiet.
+            // Keep the native player open when every configured server fails.
+            // The native screen already displays the last playback error; only
+            // the user's explicit Exit action may return to the channel list.
         }
+
+        window.__chicozaaTryNextServer = tryNextServer;
 
         function getStreamKind(url) {
             let pathname = '';
@@ -1742,21 +1801,73 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             document.querySelectorAll('.server-btn').forEach(btn => {
                 btn.classList.toggle('active', getServerLabel(serverKey) === btn.textContent);
             });
-            await cleanupPlayer(false);
-            if (attemptId !== playerAttemptId || currentSection !== 'player') return;
-            showSpinner();
-            showPlaybackControls();
-
             const videoElement = document.getElementById('player');
             const playerContainer = document.getElementById('playerContainer');
             if (!videoElement || !playerContainer) return;
-            videoElement.style.display = 'block';
             const kind = getStreamKind(url);
             const failThisAttempt = () => {
                 if (attemptId !== playerAttemptId || attemptedServers.has('__failed_' + serverKey)) return;
                 attemptedServers.add('__failed_' + serverKey);
                 tryNextServer();
             };
+
+            // Android direct streams use one persistent Media3 Activity.
+            const isAndroidNative = !!(
+                window.Capacitor &&
+                typeof window.Capacitor.isNativePlatform === 'function' &&
+                window.Capacitor.isNativePlatform() &&
+                typeof window.Capacitor.getPlatform === 'function' &&
+                window.Capacitor.getPlatform() === 'android'
+            );
+
+            if (kind !== 'embed' && isAndroidNative) {
+                videoElement.style.display = 'none';
+                const legacyPlyr = playerContainer.querySelector('.plyr');
+                if (legacyPlyr) legacyPlyr.style.display = 'none';
+                const legacyServers = document.getElementById('serverSelection');
+                const legacyBack = document.getElementById('playerBackBtn');
+                [legacyServers, legacyBack].forEach(element => {
+                    if (!element) return;
+                    element.style.display = 'none';
+                    element.style.visibility = 'hidden';
+                    element.style.pointerEvents = 'none';
+                });
+                playerContainer.style.backgroundColor = '#000';
+
+                try {
+                    if (
+                        window.ChicoZaaNativePlayer &&
+                        window.ChicoZaaNativePlayer.canPlay(url, kind)
+                    ) {
+                        // A live native session switches its MediaItem in place:
+                        // no Activity restart, no UI rebuild, and no full-screen flash.
+                        if (await window.ChicoZaaNativePlayer.switchStream(url, kind)) {
+                            hideSpinner();
+                            return;
+                        }
+                        await cleanupPlayer(false);
+                        if (attemptId !== playerAttemptId || currentSection !== 'player') return;
+                        await window.ChicoZaaNativePlayer.open(url, kind);
+                        hideSpinner();
+                        return;
+                    }
+                    throw new Error('مشغل Media3 الأصلي غير متصل');
+                } catch (nativeError) {
+                    console.warn('ChicoZaa Media3 playback failed:', nativeError);
+                    hideSpinner();
+                    failThisAttempt();
+                    return;
+                }
+            }
+
+            // Browser playback and Embed restore the legacy controls only when selected.
+            await cleanupPlayer(false);
+            if (attemptId !== playerAttemptId || currentSection !== 'player') return;
+            setLegacyPlayerUiVisible(playerContainer, true);
+            videoElement.style.display = 'block';
+            showSpinner();
+            showPlaybackControls();
+            videoElement.style.display = 'block';
 
             try {
                 if (kind === 'embed') {

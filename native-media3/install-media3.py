@@ -184,6 +184,7 @@ if "androidx.media3:media3-exoplayer" not in app_text:
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
+    implementation("androidx.media3:media3-exoplayer-smoothstreaming:1.5.1")
 """
     else:
         media_dependencies = """
@@ -191,6 +192,7 @@ if "androidx.media3:media3-exoplayer" not in app_text:
     implementation "androidx.media3:media3-ui:1.5.1"
     implementation "androidx.media3:media3-exoplayer-hls:1.5.1"
     implementation "androidx.media3:media3-exoplayer-dash:1.5.1"
+    implementation "androidx.media3:media3-exoplayer-smoothstreaming:1.5.1"
 """
 
     app_text = insert_into_block(

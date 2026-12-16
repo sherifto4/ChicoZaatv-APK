@@ -1,9 +1,12 @@
-
 name: Build ChicoZaa Android APK
 
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+      - native-player-universal-support
+  pull_request:
     branches:
       - main
 
