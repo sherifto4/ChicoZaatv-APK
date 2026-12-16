@@ -34,6 +34,8 @@ class ChicoZaaPlayerPlugin : Plugin() {
 
         pendingCall = call
         try {
+            // Replace the failed native player without emitting the user-close event.
+            ChicoZaaPlayerActivity.closeForServerSwitch()
             val intent = Intent(context, ChicoZaaPlayerActivity::class.java).apply {
                 putExtra(ChicoZaaPlayerActivity.EXTRA_URL, url)
                 putExtra(ChicoZaaPlayerActivity.EXTRA_KIND, kind)
@@ -73,9 +75,8 @@ class ChicoZaaPlayerPlugin : Plugin() {
 
         @JvmStatic
         fun playbackFailed(message: String) {
-            // A stream error must never close the player or trigger automatic
-            // server fallback/navigation. Resolve the launch request and keep
-            // the native player screen open until the user presses Exit.
+            // Report stream errors to the WebView so it can try the next
+            // configured server. If none remain, the current player stays open.
             clearPendingCall()?.resolve()
             instance?.notifyListeners(
                 "failed",
