@@ -85,6 +85,7 @@ class ChicoZaaPlayerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        activeInstance = this
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
@@ -591,6 +592,7 @@ class ChicoZaaPlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         if (userRequestedClose) ChicoZaaPlayerPlugin.playbackClosed()
         handler.removeCallbacksAndMessages(null)
         playerView.player = null
@@ -600,6 +602,16 @@ class ChicoZaaPlayerActivity : Activity() {
     }
 
     companion object {
+        @Volatile private var activeInstance: ChicoZaaPlayerActivity? = null
+
+        @JvmStatic
+        fun closeForServerSwitch() {
+            activeInstance?.let { current ->
+                current.userRequestedClose = false
+                current.finish()
+            }
+        }
+
         const val EXTRA_URL = "chicozaa_media_url"
         const val EXTRA_KIND = "chicozaa_media_kind"
     }
