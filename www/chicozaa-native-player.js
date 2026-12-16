@@ -3,6 +3,7 @@
     const PLUGIN_NAME = 'ChicoZaaPlayer';
     let nativePlugin = null;
     let closeListenerAttached = false;
+    let nativeSessionOpen = false;
     function getCapacitor() { return window.Capacitor || null; }
     function isAndroidNative() {
         const capacitor = getCapacitor();
@@ -26,6 +27,7 @@
         if (nativePlugin && !closeListenerAttached && typeof nativePlugin.addListener === 'function') {
             closeListenerAttached = true;
             const returnToChannels = function () {
+                nativeSessionOpen = false;
                 if (typeof window.goBack === 'function') window.goBack();
             };
             nativePlugin.addListener('closed', returnToChannels);
@@ -51,8 +53,24 @@
         if (!plugin || typeof plugin.open !== 'function') {
             throw new Error('مشغل الفيديو الأصلي غير متصل بالتطبيق');
         }
-        await plugin.open({ url: String(url), kind: String(kind || 'file') });
+        nativeSessionOpen = true;
+        try {
+            await plugin.open({ url: String(url), kind: String(kind || 'file') });
+            return true;
+        } catch (error) {
+            nativeSessionOpen = false;
+            throw error;
+        }
+    }
+    async function switchStream(url, kind) {
+        const plugin = getPlugin();
+        if (!nativeSessionOpen || !plugin || typeof plugin.switchStream !== 'function') return false;
+        await plugin.switchStream({ url: String(url), kind: String(kind || 'file') });
         return true;
     }
-    window.ChicoZaaNativePlayer = Object.freeze({ canPlay: canPlay, open: open });
+    window.ChicoZaaNativePlayer = Object.freeze({
+        canPlay: canPlay,
+        open: open,
+        switchStream: switchStream
+    });
 })(window);
