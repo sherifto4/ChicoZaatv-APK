@@ -1732,10 +1732,12 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             }
             clearTimeout(fallbackTimeout);
             hideSpinner();
-            // All stream servers failed: leave the black native-player surface and
-            // return the user to the channel list.
-            if (currentSection === 'player') goBack();
+            // Keep the native player open when every configured server fails.
+            // The native screen already displays the last playback error; only
+            // the user's explicit Exit action may return to the channel list.
         }
+
+        window.__chicozaaTryNextServer = tryNextServer;
 
         function getStreamKind(url) {
             let pathname = '';
