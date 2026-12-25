@@ -293,11 +293,11 @@ if "playerServerButton" not in player_xml:
     title_pos = player_xml.find('android:id="@+id/playerTitle"')
     if title_pos < 0:
         raise SystemExit("Could not locate SHERIF PLAYER top-bar title for server control.")
-    title_close = player_xml.find("</TextView>", title_pos)
-    if title_close < 0:
-        raise SystemExit("Could not locate SHERIF PLAYER title closing tag.")
+    title_end = player_xml.find(">", title_pos)
+    if title_end < 0:
+        raise SystemExit("Could not locate SHERIF PLAYER title tag end.")
     server_button = '<TextView android:id="@+id/playerServerButton" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="السيرفر" android:textColor="#FFFFFF" android:textSize="12sp" android:background="@drawable/bg_category_normal" android:visibility="gone"/>'
-    player_xml = player_xml[:title_close + len("</TextView>")] + server_button + player_xml[title_close + len("</TextView>"):]
+    player_xml = player_xml[:title_end + 1] + server_button + player_xml[title_end + 1:]
     player_layout.write_text(player_xml, encoding="utf-8")
 (RES_TARGET / "drawable").mkdir(parents=True, exist_ok=True)
 # Copy the exact upstream player styles and every drawable used by the native
