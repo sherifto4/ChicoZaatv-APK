@@ -19,6 +19,56 @@ activity = (JAVA_SOURCE / "PlayerActivity.kt").read_text(encoding="utf-8")
 activity = activity.replace("package com.sherifto.sherifplayer.player", "package com.sherifto4.chicozaatv", 1)
 activity = activity.replace("com.sherifto.sherifplayer", "com.sherifto4.chicozaatv")
 activity = activity.replace("class PlayerActivity :", "class ChicoZaaPlayerActivity :", 1)
+activity = activity.replace(
+    "    private val subtitlePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::addSubtitle) }",
+    """    private val subtitlePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::addSubtitle) }
+    // Pick a local video through Android DocumentsUI without broad storage access.
+    private val localVideoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { selected ->
+            try { contentResolver.takePersistableUriPermission(selected, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            currentStreamKind = "file"
+            selectedServerKey = ""
+            playUri(selected, "file")
+        }
+    }""",
+    1
+)
+activity = activity.replace(
+    "        setupButtons()\n        setupReferenceControls()",
+    """        setupButtons()
+        findViewById<TextView>(R.id.playerOpenLocalButton).setOnClickListener {
+            localVideoPicker.launch(arrayOf("video/*"))
+        }
+        setupChicoZaaServerButton(findViewById(R.id.playerServerButton))
+        setupReferenceControls()""",
+    1
+)
+activity = activity.replace(
+    "        val mime = when {",
+    """        val detectedMime = contentResolver.getType(uri) ?: intent.type
+        val mime = when {""",
+    1
+)
+activity = activity.replace(
+    "intent.type == MimeTypes.APPLICATION_MPD",
+    "detectedMime == MimeTypes.APPLICATION_MPD",
+    1
+)
+activity = activity.replace(
+    "intent.type == MimeTypes.APPLICATION_M3U8",
+    "detectedMime == MimeTypes.APPLICATION_M3U8",
+    1
+)
+activity = activity.replace(
+    "intent.type?.startsWith(\"audio/\") == true -> intent.type",
+    "detectedMime?.startsWith(\"audio/\") == true -> detectedMime",
+    1
+)
+activity = activity.replace(
+    "intent.type?.startsWith(\"video/\") == true -> intent.type",
+    "detectedMime?.startsWith(\"video/\") == true -> detectedMime",
+    1
+)
 # Keep Embed playback inside the SHERIF PLAYER Activity rather than falling
 # back to ChicoZaa's legacy HTML/Plyr player.
 activity = activity.replace(
@@ -343,7 +393,14 @@ if "playerServerButton" not in player_xml:
         raise SystemExit("Could not locate SHERIF PLAYER title tag end.")
     server_button = '<TextView android:id="@+id/playerServerButton" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="السيرفر" android:textColor="#FFFFFF" android:textSize="12sp" android:background="@drawable/bg_category_normal" android:visibility="gone"/>'
     player_xml = player_xml[:title_end + 1] + server_button + player_xml[title_end + 1:]
-    player_layout.write_text(player_xml, encoding="utf-8")
+if "playerOpenLocalButton" not in player_xml:
+    title_pos = player_xml.find('android:id="@+id/playerTitle"')
+    title_end = player_xml.find(">", title_pos)
+    if title_pos < 0 or title_end < 0:
+        raise SystemExit("Could not locate SHERIF PLAYER title for local file picker.")
+    local_button = '<TextView android:id="@+id/playerOpenLocalButton" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="فتح ملف" android:textColor="#FFFFFF" android:textSize="12sp" android:background="@drawable/bg_category_normal" android:clickable="true" android:focusable="true"/>'
+    player_xml = player_xml[:title_end + 1] + local_button + player_xml[title_end + 1:]
+player_layout.write_text(player_xml, encoding="utf-8")
 (RES_TARGET / "drawable").mkdir(parents=True, exist_ok=True)
 # Copy the exact upstream player styles and every drawable used by the native
 # player screen/service. Do not recreate or approximate the original layout.
