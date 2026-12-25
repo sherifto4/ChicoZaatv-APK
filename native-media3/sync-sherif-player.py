@@ -281,6 +281,33 @@ for required_code in (
     if required_code not in activity:
         raise SystemExit(f"SHERIF PLAYER integration check failed: {required_code}")
 
+# Add diagnostic breadcrumbs after the upstream player source has been transformed.
+activity = activity.replace(
+    "        super.onCreate(savedInstanceState)",
+    """        super.onCreate(savedInstanceState)
+        ChicoZaaDiagnostics.install(this)
+        ChicoZaaDiagnostics.log(this, "PLAYER_ACTIVITY", "onCreate; kind=" + (intent.getStringExtra("chicozaa_stream_kind") ?: "unknown"))""",
+    1,
+)
+activity = activity.replace(
+    "    override fun onDestroy() {",
+    """    override fun onDestroy() {
+        ChicoZaaDiagnostics.log(this, "PLAYER_ACTIVITY", "onDestroy; finishing=" + isFinishing)""",
+    1,
+)
+if "onPlayerError" in activity:
+    activity = re.sub(
+        r"(override fun onPlayerError\(error: PlaybackException\)\s*\{)",
+        r'\1\n                        ChicoZaaDiagnostics.log(this@ChicoZaaPlayerActivity, "MEDIA3_PLAYBACK_ERROR", "code=" + error.errorCode + "; name=" + error.errorCodeName, error)',
+        activity,
+        count=1,
+    )
+
+diagnostics_source = Path("native-media3/src/main/java/com/sherifto4/chicozaatv/ChicoZaaDiagnostics.kt")
+if not diagnostics_source.is_file():
+    raise SystemExit("ChicoZaaDiagnostics.kt source is missing.")
+shutil.copy2(diagnostics_source, JAVA_TARGET / "ChicoZaaDiagnostics.kt")
+
 (JAVA_TARGET / "ChicoZaaPlayerActivity.kt").write_text(activity, encoding="utf-8")
 
 service = (JAVA_SOURCE / "PlaybackService.kt").read_text(encoding="utf-8")
@@ -288,6 +315,19 @@ service = service.replace("package com.sherifto.sherifplayer.player", "package c
 service = service.replace("com.sherifto.sherifplayer", "com.sherifto4.chicozaatv")
 if "package com.sherifto4.chicozaatv" not in service:
     raise SystemExit("Could not safely adapt the upstream SHERIF PLAYER service.")
+service = service.replace(
+    "        super.onCreate()",
+    """        super.onCreate()
+        ChicoZaaDiagnostics.install(this)
+        ChicoZaaDiagnostics.log(this, "PLAYBACK_SERVICE", "PlaybackService onCreate")""",
+    1,
+)
+service = service.replace(
+    "    override fun onDestroy() {",
+    """    override fun onDestroy() {
+        ChicoZaaDiagnostics.log(this, "PLAYBACK_SERVICE", "PlaybackService onDestroy")""",
+    1,
+)
 (JAVA_TARGET / "PlaybackService.kt").write_text(service, encoding="utf-8")
 
 (RES_TARGET / "layout").mkdir(parents=True, exist_ok=True)
