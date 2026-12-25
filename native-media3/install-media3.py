@@ -15,7 +15,7 @@ PACKAGE_DIR = (
     MAIN / "java" / "com" / "sherifto4" / "chicozaatv"
 )
 
-KOTLIN_VERSION = "2.2.10"
+KOTLIN_VERSION = "2.2.21"
 
 
 def insert_into_block(content, block_name, addition):
@@ -115,16 +115,16 @@ if not root_gradle.is_file():
 
 root_text = root_gradle.read_text(encoding="utf-8")
 
-# SHERIF PLAYER uses current AndroidX/Media3 artifacts that require AGP 8.10.2+.
+# SHERIF PLAYER uses current AndroidX/Media3 artifacts that require AGP 8.13.2+.
 # Capacitor 6 initially generates AGP 8.2.1, so align the generated build toolchain.
 root_text = re.sub(
     r"(com\.android\.tools\.build:gradle:)[0-9.]+",
-    r"\g<1>8.10.2",
+    r"\g<1>8.13.2",
     root_text
 )
 root_text = re.sub(
     r"(com\.android\.application['\"]?\s+version\s+['\"])[0-9.]+",
-    r"\g<1>8.10.2",
+    r"\g<1>8.13.2",
     root_text
 )
 root_gradle.write_text(root_text, encoding="utf-8")
@@ -136,12 +136,12 @@ for gradle_file in gradle_files:
     upgraded = gradle_text
     upgraded = re.sub(
         r"(com\.android\.tools\.build:gradle:)[0-9.]+",
-        r"\g<1>8.10.2",
+        r"\g<1>8.13.2",
         upgraded,
     )
     upgraded = re.sub(
         r"(com\.android\.application['\"]?\s+version\s+['\"])[0-9.]+(['\"])",
-        r"\g<1>8.10.2\g<2>",
+        r"\g<1>8.13.2\g<2>",
         upgraded,
     )
     upgraded = re.sub(
@@ -178,7 +178,7 @@ if not wrapper.is_file():
 wrapper_text = wrapper.read_text(encoding="utf-8")
 wrapper_text, wrapper_count = re.subn(
     r"distributionUrl=.*gradle-[0-9.]+-(?:all|bin)\.zip",
-    r"distributionUrl=https\://services.gradle.org/distributions/gradle-8.11.1-bin.zip",
+    r"distributionUrl=https\://services.gradle.org/distributions/gradle-8.13-bin.zip",
     wrapper_text
 )
 if wrapper_count != 1:
