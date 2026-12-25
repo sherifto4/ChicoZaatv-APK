@@ -15,7 +15,7 @@ PACKAGE_DIR = (
     MAIN / "java" / "com" / "sherifto4" / "chicozaatv"
 )
 
-KOTLIN_VERSION = "1.9.22"
+KOTLIN_VERSION = "2.2.10"
 
 
 def insert_into_block(content, block_name, addition):
@@ -115,7 +115,7 @@ if not root_gradle.is_file():
 
 root_text = root_gradle.read_text(encoding="utf-8")
 
-# SHERIF PLAYER uses current AndroidX/Media3 artifacts that require AGP 8.9.1+.
+# SHERIF PLAYER uses current AndroidX/Media3 artifacts that require AGP 8.10.2+.
 # Capacitor 6 initially generates AGP 8.2.1, so align the generated build toolchain.
 root_text = re.sub(
     r"(com\.android\.tools\.build:gradle:)[0-9.]+",
@@ -128,6 +128,39 @@ root_text = re.sub(
     root_text
 )
 root_gradle.write_text(root_text, encoding="utf-8")
+
+# Upgrade Kotlin versions already declared by the Capacitor template.
+# Adding a newer classpath alone does not override an existing 1.9.x plugin.
+for gradle_file in gradle_files:
+    gradle_text = gradle_file.read_text(encoding="utf-8")
+    upgraded = gradle_text
+    upgraded = re.sub(
+        r"(?m)(kotlin_version\s*=\s*['\"])[^'\"]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
+        upgraded,
+    )
+    upgraded = re.sub(
+        r"(?m)(kotlinVersion\s*=\s*['\"])[^'\"]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
+        upgraded,
+    )
+    upgraded = re.sub(
+        r"(org\.jetbrains\.kotlin:kotlin-gradle-plugin:)[0-9.]+",
+        r"\g<1>" + KOTLIN_VERSION,
+        upgraded,
+    )
+    upgraded = re.sub(
+        r"(org\.jetbrains\.kotlin\.android['\"]?\s+version\s+['\"])[0-9.]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
+        upgraded,
+    )
+    upgraded = re.sub(
+        r"(kotlin-android['\"]?\s+version\s+['\"])[0-9.]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
+        upgraded,
+    )
+    if upgraded != gradle_text:
+        gradle_file.write_text(upgraded, encoding="utf-8")
 
 wrapper = ANDROID / "gradle" / "wrapper" / "gradle-wrapper.properties"
 if not wrapper.is_file():
