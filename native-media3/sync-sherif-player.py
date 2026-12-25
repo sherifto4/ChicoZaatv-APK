@@ -47,9 +47,20 @@ embed_mode = """        if (intent.getStringExtra("chicozaa_stream_kind") == "em
             return
         }
         setContentView(R.layout.activity_player)"""
-if activity.count("setContentView(R.layout.activity_player)") != 1:
-    raise SystemExit("Could not safely locate SHERIF PLAYER Activity content setup.")
-activity = activity.replace("        setContentView(R.layout.activity_player)", embed_mode, 1)
+content_setup = re.compile(
+    r"(?m)^(\\s*)setContentView\\((?:com\\.sherifto\\.sherifplayer\\.)?R\\.layout\\.activity_player\\)\\s*$"
+)
+content_matches = list(content_setup.finditer(activity))
+if len(content_matches) != 1:
+    raise SystemExit(
+        "Could not safely locate SHERIF PLAYER Activity content setup "
+        f"(found {len(content_matches)} matches)."
+    )
+content_match = content_matches[0]
+indent = content_match.group(1)
+embed_block = embed_mode.replace("\\n", "\n")
+embed_block = "\n".join((indent + line if line else line) for line in embed_block.split("\n"))
+activity = activity[:content_match.start()] + embed_block + activity[content_match.end():]
 back_mode = """    @Deprecated("Deprecated in Android API")
     override fun onBackPressed() {
         val web = embedWebView
