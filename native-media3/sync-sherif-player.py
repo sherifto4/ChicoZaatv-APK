@@ -227,6 +227,11 @@ activity = activity.replace(
     1,
 )
 activity = activity.replace(
+    "incomingUri()?.let(::playUri)",
+    "incomingUri()?.let { playUri(it, currentStreamKind) }",
+    1,
+)
+activity = activity.replace(
     "    private fun playUri(uri: Uri) {",
     "    private fun playUri(uri: Uri, kindOverride: String? = null) {",
     1,
