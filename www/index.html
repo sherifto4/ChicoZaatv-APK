@@ -1662,7 +1662,12 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             const serverSelection = document.getElementById('serverSelection');
             if (!serverSelection) return;
 
-            serverSelection.innerHTML = '';
+            // Build controls only from real HTTP(S) URLs supplied by Supabase/admin.
+            // Empty, placeholder, malformed, and unsupported entries are never shown.
+            serverSelection.replaceChildren();
+            serverSelection.classList.remove('visible');
+            serverSelection.style.pointerEvents = 'none';
+
             const servers = [
                 { key: 'url', label: 'الأساسي' },
                 { key: 'hd', label: 'HD' },
@@ -1672,10 +1677,20 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                 { key: 'backup2', label: 'احتياطي 2' }
             ];
 
-            let hasServers = false;
-            servers.forEach(server => {
-                const serverUrl = currentStream[server.key];
+            const availableServers = servers.filter(server => {
+                const value = currentStream && currentStream[server.key];
+                if (typeof value !== 'string' || !value.trim()) return false;
+                try {
+                    const parsed = new URL(value.trim());
+                    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !!parsed.hostname;
+                } catch (_error) {
+                    return false;
+                }
+            });
+
+            availableServers.forEach(server => {
                 const button = document.createElement('button');
+                button.type = 'button';
                 button.className = 'server-btn';
                 button.textContent = server.label;
                 button.onclick = (event) => {
@@ -1684,21 +1699,14 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                     showServerControls();
                     showPlayerControls();
                 };
-                if (server.key === currentServer) {
-                    button.classList.add('active');
-                }
-                if (!serverUrl) {
-                    button.disabled = true;
-                } else {
-                    hasServers = true;
-                }
+                if (server.key === currentServer) button.classList.add('active');
                 serverSelection.appendChild(button);
             });
 
-            if (!hasServers) {
-                serverSelection.innerHTML = '';
+            if (availableServers.length) {
+                serverSelection.classList.add('visible');
+                serverSelection.style.pointerEvents = 'auto';
             }
-            showServerControls();
         }
 
         async function tryNextServer() {
