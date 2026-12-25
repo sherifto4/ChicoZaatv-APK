@@ -264,7 +264,7 @@ if "ChicoZaaPlayerActivity" not in manifest_text:
     )
 
 # Ensure the advanced player Activity uses its Material theme and supports PiP.
-activity_pattern = r'<activity(?=[^>]*android:name="com\\.sherifto4\\.chicozaatv\\.ChicoZaaPlayerActivity")[^>]*/>'
+activity_pattern = r'<activity(?=[^>]*android:name="com\.sherifto4\.chicozaatv\.ChicoZaaPlayerActivity")[^>]*/>'
 activity_match = re.search(activity_pattern, manifest_text, re.S)
 if not activity_match:
     activity = """
@@ -277,7 +277,7 @@ if not activity_match:
             android:resizeableActivity="true"
             android:theme="@style/ChicoZaaPlayerTheme" />
 """
-    manifest_text = manifest_text.replace("</application>", activity + "\\n    </application>", 1)
+    manifest_text = manifest_text.replace("</application>", activity + "\n    </application>", 1)
 else:
     tag = activity_match.group(0)
     for attr, value in (
@@ -300,7 +300,7 @@ service_entry = """
         </service>
 """
 if "com.sherifto4.chicozaatv.PlaybackService" not in manifest_text:
-    manifest_text = manifest_text.replace("</application>", service_entry + "\\n    </application>", 1)
+    manifest_text = manifest_text.replace("</application>", service_entry + "\n    </application>", 1)
 
 for permission in (
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
@@ -308,7 +308,7 @@ for permission in (
     '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
 ):
     if permission not in manifest_text:
-        manifest_text = manifest_text.replace("<application", permission + "\\n    <application", 1)
+        manifest_text = manifest_text.replace("<application", permission + "\n    <application", 1)
 
 manifest.write_text(manifest_text, encoding="utf-8")
 
