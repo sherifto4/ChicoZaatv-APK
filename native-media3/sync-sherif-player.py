@@ -76,7 +76,36 @@ back_mode = """    @Deprecated("Deprecated in Android API")
 """
 if "    override fun onStart() {" not in activity:
     raise SystemExit("Could not locate SHERIF PLAYER Activity lifecycle insertion point.")
-activity = activity.replace("    override fun onStart() {", back_mode + "    override fun onStart() {", 1)
+# Adapt the upstream lifecycle methods in place. Do not inject duplicate overrides.
+back_method = """    override fun onBackPressed() {
+        val web = embedWebView
+        if (web != null) {
+            if (web.canGoBack()) web.goBack() else finish()
+        } else if (isFullscreen) {
+            toggleFullscreen()
+        } else {
+            super.onBackPressed()
+        }
+    }"""
+if activity.count("    override fun onBackPressed() {") != 1:
+    raise SystemExit("Expected exactly one upstream onBackPressed method.")
+activity = re.sub(
+    r"    override fun onBackPressed\(\) \{.*?\n    \}",
+    lambda _: back_method,
+    activity,
+    count=1,
+    flags=re.S,
+)
+if activity.count("    override fun onDestroy() {") != 1:
+    raise SystemExit("Expected exactly one upstream onDestroy method.")
+activity = activity.replace(
+    "        playerView.player = null",
+    """        embedWebView?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }
+        embedWebView = null
+        if (::playerView.isInitialized) playerView.player = null""",
+    1,
+)
+
 if "chicozaa_stream_kind" not in activity or "embedWebView" not in activity:
     raise SystemExit("SHERIF PLAYER Embed Activity adaptation failed.")
 if "class ChicoZaaPlayerActivity :" not in activity or "package com.sherifto4.chicozaatv" not in activity:
