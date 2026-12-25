@@ -79,4 +79,4 @@ for resource in required:
     if not resource.is_file():
         raise SystemExit(f"SHERIF PLAYER integration is incomplete; missing {resource}")
 
-print("Synced the exact SHERIF_PLAYER Activity, service, original layout, styles and required drawables.")
+print("Synced complete original SHERIF PLAYER Activity, service, layout, styles and drawable resources.")
