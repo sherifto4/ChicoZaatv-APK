@@ -123,7 +123,8 @@ root_text = re.sub(
     root_text
 )
 root_text = re.sub(
-    r"\g<1>8.13.2",
+    r"(com\\.android\\.application.{0,50}?version\\s+)[0-9.]+",
+    r"\\g<1>8.13.2",
     root_text
 )
 root_gradle.write_text(root_text, encoding="utf-8")
@@ -186,7 +187,7 @@ wrapper_text, wrapper_count = re.subn(
     wrapper_text
 )
 if wrapper_count != 1:
-    raise SystemExit("Could not safely upgrade the Gradle wrapper to 8.11.1.")
+    raise SystemExit("Could not safely upgrade the Gradle wrapper to 8.13.")
 wrapper.write_text(wrapper_text, encoding="utf-8")
 
 if "kotlin-gradle-plugin" not in root_text:
