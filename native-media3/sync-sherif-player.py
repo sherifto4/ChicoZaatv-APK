@@ -39,15 +39,16 @@ shutil.copy2(RES_SOURCE / "layout/activity_player.xml", RES_TARGET / "layout/act
 upstream_styles = (RES_SOURCE / "values/styles.xml").read_text(encoding="utf-8")
 # AppTheme already belongs to Capacitor/ChicoZaa. Import only the original
 # SHERIF PLAYER control styles to avoid a duplicate Android resource name.
-upstream_styles, removed_app_theme = re.subn(
-    r'<style\s+name=["\\']AppTheme["\\'][^>]*>.*?</style>',
-    "",
-    upstream_styles,
-    count=1,
-    flags=re.S,
+app_theme_start = upstream_styles.find('<style name="AppTheme"')
+if app_theme_start < 0:
+    raise SystemExit("Could not find upstream AppTheme style.")
+app_theme_end = upstream_styles.find("</style>", app_theme_start)
+if app_theme_end < 0:
+    raise SystemExit("Could not find the end of upstream AppTheme style.")
+upstream_styles = (
+    upstream_styles[:app_theme_start] +
+    upstream_styles[app_theme_end + len("</style>"):]
 )
-if removed_app_theme != 1:
-    raise SystemExit("Could not isolate SHERIF PLAYER control styles from AppTheme.")
 (RES_TARGET / "values/sherif_player_styles.xml").write_text(
     upstream_styles,
     encoding="utf-8"
