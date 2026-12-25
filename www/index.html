@@ -1786,10 +1786,16 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             if (!videoElement || !playerContainer) return;
             videoElement.style.display = 'block';
             videoElement.style.visibility = 'hidden';
+            if (videoElement._chicozaaRevealHandler) {
+                videoElement.removeEventListener('playing', videoElement._chicozaaRevealHandler);
+            }
             const revealCurrentStream = () => {
                 if (attemptId !== playerAttemptId || currentSection !== 'player') return;
                 videoElement.style.visibility = 'visible';
+                videoElement.removeEventListener('playing', revealCurrentStream);
+                videoElement._chicozaaRevealHandler = null;
             };
+            videoElement._chicozaaRevealHandler = revealCurrentStream;
             videoElement.addEventListener('playing', revealCurrentStream);
             const kind = getStreamKind(url);
             let autoplayBlocked = false;
@@ -1918,6 +1924,10 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                 const videoElement = document.getElementById('player');
                 if (videoElement) {
                     try { videoElement.pause(); } catch {}
+                    if (videoElement._chicozaaRevealHandler) {
+                        videoElement.removeEventListener('playing', videoElement._chicozaaRevealHandler);
+                        videoElement._chicozaaRevealHandler = null;
+                    }
                     videoElement.removeAttribute('src');
                     videoElement.querySelectorAll('source').forEach(source => source.remove());
                     videoElement.load();
