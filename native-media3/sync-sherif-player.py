@@ -185,8 +185,8 @@ activity = activity.replace(
 )
 
 activity = activity.replace(
-    "        setupButtons()\\n        setupReferenceControls()",
-    "        setupButtons()\\n        setupChicoZaaServerButton(findViewById(R.id.playerServerButton))\\n        setupReferenceControls()",
+    "        setupButtons()\n        setupReferenceControls()",
+    "        setupButtons()\n        setupChicoZaaServerButton(findViewById(R.id.playerServerButton))\n        setupReferenceControls()",
     1,
 )
 activity = activity.replace(
