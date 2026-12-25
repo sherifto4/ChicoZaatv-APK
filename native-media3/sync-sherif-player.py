@@ -59,7 +59,7 @@ if len(content_matches) != 1:
 content_match = content_matches[0]
 indent = content_match.group(1)
 embed_block = embed_mode.replace("\\n", "\n")
-embed_block = "\n".join((indent + line if line else line) for line in embed_block.split("\n"))
+embed_block = "\n".join((indent + line[8:] if line.startswith("        ") else line) for line in embed_block.split("\n"))
 activity = activity[:content_match.start()] + embed_block + activity[content_match.end():]
 back_mode = """    @Deprecated("Deprecated in Android API")
     override fun onBackPressed() {
