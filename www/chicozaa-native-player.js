@@ -4,9 +4,6 @@
 
     const PLUGIN_NAME = 'ChicoZaaPlayer';
 
-    const DIRECT_MEDIA_EXTENSION =
-        /\.(?:m3u8|mpd|mp4|m4v|webm|mp3|m4a|aac|ts)$/i;
-
     let nativePlugin = null;
 
     function getCapacitor() {
@@ -66,7 +63,8 @@
                 return false;
             }
 
-            return DIRECT_MEDIA_EXTENSION.test(parsed.pathname);
+            // Media3 can sniff extensionless HLS/MP4/TS URLs too.
+            // The legacy web player must not be used as a fallback on Android.
 
         } catch (_error) {
             return false;
