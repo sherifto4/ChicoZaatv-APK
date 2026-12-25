@@ -47,10 +47,13 @@ native_hook = """            try {
                         hideSpinner();
                         return;
                     } catch (nativeError) {
-                        console.warn(
+                        console.error(
                             'Native player could not be opened:',
                             nativeError
                         );
+                        // Do not reopen the legacy Plyr player after a native failure.
+                        hideSpinner();
+                        return;
                     }
                 }
 
