@@ -184,6 +184,21 @@ activity = activity.replace(
     1,
 )
 
+activity = activity.replace(
+    "        setupButtons()\\n        setupReferenceControls()",
+    "        setupButtons()\\n        setupChicoZaaServerButton(findViewById(R.id.playerServerButton))\\n        setupReferenceControls()",
+    1,
+)
+activity = activity.replace(
+    "    private fun playUri(uri: Uri) {",
+    "    private fun playUri(uri: Uri, kindOverride: String? = null) {",
+    1,
+)
+activity = activity.replace(
+    "        val requestedKind = intent.getStringExtra(EXTRA_MIME_TYPE)",
+    '        val requestedKind = kindOverride ?: intent.getStringExtra("chicozaa_stream_kind") ?: intent.getStringExtra(EXTRA_MIME_TYPE)',
+    1,
+)
 if "chicozaa_stream_kind" not in activity or "embedWebView" not in activity:
     raise SystemExit("SHERIF PLAYER Embed Activity adaptation failed.")
 if "class ChicoZaaPlayerActivity :" not in activity or "package com.sherifto4.chicozaatv" not in activity:
