@@ -136,6 +136,7 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        ChicoZaaDiagnostics.log(this, "PLAYER_ACTIVITY", "onDestroy; finishing=$isFinishing")
         embedWebView?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }
         embedWebView = null
         super.onDestroy()
@@ -165,6 +166,8 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ChicoZaaDiagnostics.install(this)
+        ChicoZaaDiagnostics.log(this, "PLAYER_ACTIVITY", "onCreate; kind=${intent.getStringExtra("chicozaa_stream_kind") ?: "unknown"}")
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         if (intent.getStringExtra("chicozaa_stream_kind") == "embed") {
@@ -236,6 +239,7 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
                 applySubtitleStyle()
                 connected.addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
+                        ChicoZaaDiagnostics.log(this@ChicoZaaPlayerActivity, "MEDIA3_PLAYBACK_ERROR", "code=${error.errorCode}; name=${error.errorCodeName}", error)
                         val detail = when (error.errorCode) {
                             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
                             PlaybackException.ERROR_CODE_DECODING_FAILED,
@@ -677,6 +681,7 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
                 }
                 show("تم حفظ الصورة في Pictures/ChicoZaa")
             } catch (error: Exception) {
+                ChicoZaaDiagnostics.log(this, "MEDIA_SESSION_CONNECT_ERROR", "Could not connect MediaController", error)
                 show("فشل حفظ الصورة: ${error.localizedMessage ?: "خطأ"}")
             } finally {
                 bitmap.recycle()
