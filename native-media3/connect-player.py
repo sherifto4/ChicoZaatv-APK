@@ -54,12 +54,16 @@ native_hook = """            try {
                     window.ChicoZaaNativePlayer.canPlay(url, kind)
                 ) {
                     try {
-                        await window.ChicoZaaNativePlayer.open(url);
+                        await window.ChicoZaaNativePlayer.open(url, kind);
                         hideSpinner();
+                        // Restore the ChicoZaa channel list underneath the native Activity.
+                        // This prevents a black WebView player overlay when the user presses Back.
+                        goBack();
                         return;
                     } catch (nativeError) {
                         console.error('SHERIF PLAYER could not be opened:', nativeError);
                         hideSpinner();
+                        goBack();
                         return;
                     }
                 }
