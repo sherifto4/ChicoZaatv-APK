@@ -65,6 +65,7 @@
 
             // Media3 can sniff extensionless HLS/MP4/TS URLs too.
             // The legacy web player must not be used as a fallback on Android.
+            return true;
 
         } catch (_error) {
             return false;
