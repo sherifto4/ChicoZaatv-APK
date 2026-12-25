@@ -237,6 +237,11 @@ activity = activity.replace(
     1,
 )
 activity = activity.replace(
+    '            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD',
+    '            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD\\n            requestedKind == "file" -> "video/*"',
+    1,
+)
+activity = activity.replace(
     "        val requestedKind = intent.getStringExtra(EXTRA_MIME_TYPE)",
     '        val requestedKind = kindOverride ?: intent.getStringExtra("chicozaa_stream_kind") ?: intent.getStringExtra(EXTRA_MIME_TYPE)',
     1,
