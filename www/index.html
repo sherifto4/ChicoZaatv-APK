@@ -1122,6 +1122,7 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                 showPlaybackControls();
             });
             player.on('playing', () => {
+                clearTimeout(fallbackTimeout);
                 hideSpinner();
                 schedulePlaybackControlsHide();
             });
@@ -1711,18 +1712,34 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
 
         async function tryNextServer() {
             if (currentSection !== 'player' || !currentStream) return;
-            serverOrder.forEach(key => {
-                if (!currentStream[key] || !isValidUrl(currentStream[key])) attemptedServers.add(key);
-            });
-            const nextServer = serverOrder.find(key => !attemptedServers.has(key) && currentStream[key] && isValidUrl(currentStream[key]));
+
+            // Only try configured, valid URLs from the current channel/admin data.
+            const availableServers = serverOrder.filter(key =>
+                currentStream[key] && isValidUrl(currentStream[key])
+            );
+            const nextServer = availableServers.find(key => !attemptedServers.has(key));
+
             if (nextServer) {
                 attemptedServers.add(nextServer);
                 await switchServer(nextServer, true);
                 return;
             }
+
             clearTimeout(fallbackTimeout);
             hideSpinner();
-            // No disruptive error overlay: keep the last player surface quiet.
+            // Keep the player open after exhausting real configured servers.
+            const playerContainer = document.getElementById('playerContainer');
+            if (playerContainer) {
+                let notice = playerContainer.querySelector('.server-fail-notice');
+                if (!notice) {
+                    notice = document.createElement('div');
+                    notice.className = 'server-fail-notice';
+                    notice.textContent = 'تعذر تشغيل البث من السيرفرات المتاحة. يمكنك المحاولة مرة أخرى أو اختيار سيرفر.';
+                    playerContainer.appendChild(notice);
+                }
+                notice.style.display = 'block';
+            }
+            showPlaybackControls(true);
         }
 
         function getStreamKind(url) {
@@ -1747,23 +1764,45 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
 
             const attemptId = ++playerAttemptId;
             currentServer = serverKey;
+            const notice = document.querySelector('.server-fail-notice');
+            if (notice) notice.style.display = 'none';
             document.querySelectorAll('.server-btn').forEach(btn => {
                 btn.classList.toggle('active', getServerLabel(serverKey) === btn.textContent);
             });
             await cleanupPlayer(false);
             if (attemptId !== playerAttemptId || currentSection !== 'player') return;
             showSpinner();
-            showPlaybackControls();
+            showPlaybackControls(true);
 
             const videoElement = document.getElementById('player');
             const playerContainer = document.getElementById('playerContainer');
             if (!videoElement || !playerContainer) return;
             videoElement.style.display = 'block';
             const kind = getStreamKind(url);
+            let autoplayBlocked = false;
+            let failed = false;
             const failThisAttempt = () => {
-                if (attemptId !== playerAttemptId || attemptedServers.has('__failed_' + serverKey)) return;
+                if (attemptId !== playerAttemptId || failed || attemptedServers.has('__failed_' + serverKey)) return;
+                failed = true;
                 attemptedServers.add('__failed_' + serverKey);
+                clearTimeout(fallbackTimeout);
                 tryNextServer();
+            };
+            const startPlayback = () => {
+                if (attemptId !== playerAttemptId) return;
+                const playResult = player.play();
+                if (playResult && typeof playResult.catch === 'function') {
+                    playResult.catch(error => {
+                        // Autoplay restrictions are not evidence that the stream URL is dead.
+                        if (error && error.name === 'NotAllowedError') {
+                            autoplayBlocked = true;
+                            hideSpinner();
+                            showPlaybackControls(true);
+                            return;
+                        }
+                        failThisAttempt();
+                    });
+                }
             };
 
             try {
@@ -1780,10 +1819,13 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                     embedFrame.title = 'مشغل الفيديو';
                     embedFrame.addEventListener('error', failThisAttempt, { once: true });
                     playerContainer.appendChild(embedFrame);
+                    // Cross-origin iframe playback cannot be reliably inspected by the parent page.
+                    clearTimeout(fallbackTimeout);
                     hideSpinner();
-                    showPlaybackControls();
+                    showPlaybackControls(true);
                     return;
                 }
+
                 const plyrRoot = playerContainer.querySelector('.plyr');
                 if (plyrRoot) plyrRoot.style.display = '';
                 if (kind === 'hls') {
@@ -1791,8 +1833,7 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                         hls = new Hls({ enableWorker: true, lowLatencyMode: true, maxBufferLength: 30, liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 10, xhrSetup: xhr => { xhr.withCredentials = false; } });
                         hls.on(Hls.Events.MANIFEST_PARSED, () => {
                             if (attemptId !== playerAttemptId) return;
-                            hideSpinner();
-                            player.play().catch(failThisAttempt);
+                            startPlayback();
                         });
                         hls.on(Hls.Events.ERROR, (_event, data) => {
                             if (attemptId === playerAttemptId && data && data.fatal) failThisAttempt();
@@ -1802,51 +1843,47 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                     } else if (videoElement.canPlayType('application/vnd.apple.mpegurl') || videoElement.canPlayType('application/x-mpegURL')) {
                         videoElement.src = url;
                         videoElement.load();
-                        videoElement.addEventListener('canplay', () => { if (attemptId === playerAttemptId) { hideSpinner(); player.play().catch(failThisAttempt); } }, { once: true });
+                        videoElement.addEventListener('canplay', startPlayback, { once: true });
                         videoElement.addEventListener('error', failThisAttempt, { once: true });
                     } else {
                         failThisAttempt();
+                        return;
                     }
                 } else if (kind === 'dash') {
                     if (window.dashjs && dashjs.MediaPlayer().create().isSupported()) {
                         dashPlayer = dashjs.MediaPlayer().create();
                         dashPlayer.initialize(videoElement, url, false);
-                        dashPlayer.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
-                            if (attemptId !== playerAttemptId) return;
-                            hideSpinner();
-                            player.play().catch(failThisAttempt);
-                        });
+                        dashPlayer.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, startPlayback);
                         dashPlayer.on(dashjs.MediaPlayer.events.ERROR, failThisAttempt);
                         videoElement.addEventListener('error', failThisAttempt, { once: true });
                     } else if (window.shaka && shaka.Player.isBrowserSupported()) {
                         shakaPlayer = new shaka.Player(videoElement);
                         await shakaPlayer.load(url);
                         if (attemptId !== playerAttemptId) return;
-                        hideSpinner();
-                        player.play().catch(failThisAttempt);
+                        startPlayback();
                         shakaPlayer.addEventListener('error', failThisAttempt);
                     } else {
                         failThisAttempt();
+                        return;
                     }
                 } else {
                     if (/^(rtmp|rtsp):/i.test(url)) { failThisAttempt(); return; }
                     videoElement.src = url;
                     videoElement.load();
-                    videoElement.addEventListener('canplay', () => {
-                        if (attemptId !== playerAttemptId) return;
-                        hideSpinner();
-                        player.play().catch(failThisAttempt);
-                    }, { once: true });
+                    videoElement.addEventListener('canplay', startPlayback, { once: true });
                     videoElement.addEventListener('error', failThisAttempt, { once: true });
                 }
-                // A bounded startup watchdog advances to the next configured server if no media starts.
+
+                // If no actual playback begins, move to the next configured server.
                 fallbackTimeout = setTimeout(() => {
-                    if (attemptId === playerAttemptId && player && player.paused && !embedFrame) failThisAttempt();
-                }, 12000);
+                    if (attemptId === playerAttemptId && !failed && !autoplayBlocked && !embedFrame) failThisAttempt();
+                }, 15000);
             } catch (_err) {
                 failThisAttempt();
             }
         }
+
+        
 
         async function cleanupPlayer(invalidate = true) {
             if (invalidate) playerAttemptId++;
