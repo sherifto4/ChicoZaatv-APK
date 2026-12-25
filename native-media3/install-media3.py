@@ -92,6 +92,7 @@ PACKAGE_DIR.mkdir(parents=True, exist_ok=True)
 for filename in (
     "ChicoZaaPlayerPlugin.kt",
     "ChicoZaaPlayerActivity.kt",
+    "ChicoZaaDiagnostics.kt",
     "PlaybackService.kt",
 ):
     source = SOURCE_DIR / filename
