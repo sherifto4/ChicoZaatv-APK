@@ -77,7 +77,7 @@ if "chicozaa-native-player.js" not in html:
     # This file is injected only into the generated Android asset, never the web source.
     # The marker makes native routing deterministic even on Capacitor builds whose
     # platform helper is not exposed early enough during page startup.
-    html = html[:script_open] + '<script>window.__CHICOZAA_ANDROID_APP__ = true;</script>\\n' + script_tag + html[script_open:]
+    html = html[:script_open] + '<script>window.__CHICOZAA_ANDROID_APP__ = true;</script>\n' + script_tag + html[script_open:]
 
 # Remove the HTML5 video element itself from Android. Leaving controls on this
 # element lets WebView render its own legacy playback UI when native routing fails.
