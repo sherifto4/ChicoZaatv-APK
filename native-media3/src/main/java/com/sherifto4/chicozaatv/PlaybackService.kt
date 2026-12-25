@@ -22,6 +22,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        ChicoZaaDiagnostics.install(this)
+        ChicoZaaDiagnostics.log(this, "PLAYBACK_SERVICE", "PlaybackService onCreate")
         val exoPlayer = ExoPlayer.Builder(this).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             setHandleAudioBecomingNoisy(true)
@@ -77,6 +79,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        ChicoZaaDiagnostics.log(this, "PLAYBACK_SERVICE", "PlaybackService onDestroy")
         mediaSession?.let { session ->
             session.player.release()
             session.release()
