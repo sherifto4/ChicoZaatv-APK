@@ -45,7 +45,8 @@ activity = activity.replace(
 )
 activity = activity.replace(
     "        val mime = when {",
-    """        val detectedMime = contentResolver.getType(uri) ?: intent.type
+    """        val requestedKind = kindOverride ?: intent.getStringExtra("chicozaa_stream_kind") ?: intent.getStringExtra(EXTRA_MIME_TYPE)
+        val detectedMime = contentResolver.getType(uri) ?: intent.type
         val mime = when {""",
     1
 )
@@ -287,15 +288,17 @@ activity = activity.replace(
     1,
 )
 activity = activity.replace(
-    '            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD',
-    '            requestedKind == "hls" || path.endsWith(".m3u8") || intent.type == MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_M3U8\n            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD\n            requestedKind == "file" -> "video/*"',
+    '            path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8',
+    '            requestedKind == "hls" || path.endsWith(".m3u8") || detectedMime == MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_M3U8',
     1,
 )
 activity = activity.replace(
-    "        val requestedKind = intent.getStringExtra(EXTRA_MIME_TYPE)",
-    '        val requestedKind = kindOverride ?: intent.getStringExtra("chicozaa_stream_kind") ?: intent.getStringExtra(EXTRA_MIME_TYPE)',
+    '            path.endsWith(".mpd") || detectedMime == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD',
+    '            requestedKind == "dash" || path.endsWith(".mpd") || detectedMime == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD',
     1,
 )
+if "requestedKind == \"hls\"" not in activity or "requestedKind == \"dash\"" not in activity:
+    raise SystemExit("SHERIF PLAYER stream-kind mapping is incomplete.")
 if "WebView(this)" not in activity or "embedWebView" not in activity:
     raise SystemExit("SHERIF PLAYER Embed Activity adaptation failed.")
 if "class ChicoZaaPlayerActivity :" not in activity or "package com.sherifto4.chicozaatv" not in activity:
