@@ -6,6 +6,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -31,6 +34,11 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Validate native player installer
+        run: |
+          set -e
+          python3 -m py_compile native-media3/install-media3.py native-media3/connect-player.py
 
       - name: Prepare Capacitor Android
         run: |
