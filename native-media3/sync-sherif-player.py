@@ -221,6 +221,19 @@ activity = activity.replace(
     1,
 )
 
+if activity.count("    override fun onBackPressed() {") != 1:
+    raise SystemExit("Merged player must contain exactly one Back handler.")
+if activity.count("    override fun onDestroy() {") != 1:
+    raise SystemExit("Merged player must contain exactly one lifecycle cleanup handler.")
+for required_code in (
+    "private fun switchChicoZaaServer(",
+    "private fun showChicoZaaServerPicker(",
+    "setupChicoZaaServerButton(findViewById(R.id.playerServerButton))",
+    "if (::playerView.isInitialized) playerView.player = null",
+):
+    if required_code not in activity:
+        raise SystemExit(f"SHERIF PLAYER integration check failed: {required_code}")
+
 (JAVA_TARGET / "ChicoZaaPlayerActivity.kt").write_text(activity, encoding="utf-8")
 
 service = (JAVA_SOURCE / "PlaybackService.kt").read_text(encoding="utf-8")
