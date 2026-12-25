@@ -157,6 +157,24 @@ if "chicozaa_stream_kind" not in activity or "embedWebView" not in activity:
     raise SystemExit("SHERIF PLAYER Embed Activity adaptation failed.")
 if "class ChicoZaaPlayerActivity :" not in activity or "package com.sherifto4.chicozaatv" not in activity:
     raise SystemExit("Could not safely adapt the upstream SHERIF PLAYER Activity.")
+connect_marker = "    private fun connectPlaybackSession() {"
+if activity.count(connect_marker) != 1:
+    raise SystemExit("Could not locate SHERIF PLAYER playback-session method.")
+activity = activity.replace(connect_marker, server_methods + connect_marker, 1)
+
+on_create_marker = "        super.onCreate(savedInstanceState)"
+if activity.count(on_create_marker) != 1:
+    raise SystemExit("Could not locate SHERIF PLAYER onCreate entry.")
+activity = activity.replace(
+    on_create_marker,
+    on_create_marker + """
+        serverOptions = readChicoZaaServerOptions()
+        selectedServerKey = intent.getStringExtra("chicozaa_selected_server") ?: ""
+        currentStreamKind = intent.getStringExtra("chicozaa_stream_kind") ?: "file"
+""",
+    1,
+)
+
 (JAVA_TARGET / "ChicoZaaPlayerActivity.kt").write_text(activity, encoding="utf-8")
 
 service = (JAVA_SOURCE / "PlaybackService.kt").read_text(encoding="utf-8")
