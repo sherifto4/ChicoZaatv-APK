@@ -541,6 +541,7 @@ main_activity.write_text(main_text, encoding="utf-8")
 for filename in (
     "ChicoZaaPlayerPlugin.kt",
     "ChicoZaaPlayerActivity.kt",
+    "ChicoZaaDiagnostics.kt",
     "PlaybackService.kt",
 ):
     if not (PACKAGE_DIR / filename).is_file():
