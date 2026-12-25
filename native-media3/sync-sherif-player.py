@@ -23,14 +23,74 @@ activity = activity.replace("class PlayerActivity :", "class ChicoZaaPlayerActiv
 # back to ChicoZaa's legacy HTML/Plyr player.
 activity = activity.replace(
     "import android.widget.TextView",
-    "import android.widget.TextView\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nimport android.webkit.WebChromeClient",
+    "import android.widget.TextView\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nimport android.webkit.WebChromeClient\nimport org.json.JSONArray",
     1
 )
 activity = activity.replace(
     "    private lateinit var playerView: PlayerView",
-    "    private lateinit var playerView: PlayerView\n    private var embedWebView: WebView? = null",
+    "    private lateinit var playerView: PlayerView\n    private var embedWebView: WebView? = null\n    private var serverOptions: List<ChicoZaaServerOption> = emptyList()\n    private var selectedServerKey: String = \"\"\n    private var currentStreamKind: String = \"file\"\n    private var serverButton: TextView? = null\n    private data class ChicoZaaServerOption(val key: String, val label: String, val url: String, val kind: String)",
     1
 )
+server_methods = """    private fun readChicoZaaServerOptions(): List<ChicoZaaServerOption> {
+        val raw = intent.getStringExtra("chicozaa_servers_json") ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val key = item.optString("key")
+                val label = item.optString("label")
+                val url = item.optString("url")
+                val kind = item.optString("kind", "file")
+                if (key !in setOf("url", "hd", "sd", "low", "backup1", "backup2")) return@mapNotNull null
+                if (!(url.startsWith("https://") || url.startsWith("http://"))) return@mapNotNull null
+                if (kind !in setOf("hls", "dash", "file", "embed")) return@mapNotNull null
+                ChicoZaaServerOption(key, label.ifBlank { key }, url, kind)
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun setupChicoZaaServerButton(button: TextView?) {
+        serverButton = button
+        if (button == null) return
+        button.visibility = if (serverOptions.size > 1) View.VISIBLE else View.GONE
+        button.text = serverOptions.firstOrNull { it.key == selectedServerKey }?.label ?: "السيرفر"
+        button.setOnClickListener { showChicoZaaServerPicker() }
+    }
+
+    private fun showChicoZaaServerPicker() {
+        if (serverOptions.isEmpty()) return
+        val labels = serverOptions.map { option ->
+            if (option.key == selectedServerKey) "✓  ${option.label}" else option.label
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("اختيار سيرفر القناة")
+            .setItems(labels) { _, index -> switchChicoZaaServer(serverOptions[index]) }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun switchChicoZaaServer(option: ChicoZaaServerOption) {
+        if (option.key == selectedServerKey && option.kind == currentStreamKind) return
+        if (embedWebView != null || option.kind == "embed") {
+            val next = Intent(this, ChicoZaaPlayerActivity::class.java).apply {
+                data = Uri.parse(option.url)
+                putExtra("chicozaa_stream_kind", option.kind)
+                putExtra("chicozaa_servers_json", intent.getStringExtra("chicozaa_servers_json") ?: "[]")
+                putExtra("chicozaa_selected_server", option.key)
+            }
+            startActivity(next)
+            finish()
+            return
+        }
+        selectedServerKey = option.key
+        currentStreamKind = option.kind
+        serverButton?.text = option.label
+        playUri(Uri.parse(option.url), option.kind)
+    }
+
+"""
 embed_mode = """        if (intent.getStringExtra("chicozaa_stream_kind") == "embed") {
             val embed = WebView(this).apply {
                 settings.javaScriptEnabled = true
