@@ -169,7 +169,7 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
             android.widget.FrameLayout.LayoutParams(-1, -1)
         )
         playerView = findViewById(R.id.playerView)
-        feedback = findViewById(com.sherifto.sherifplayer.R.id.gestureFeedback)
+        feedback = findViewById(com.sherifto4.chicozaatv.R.id.gestureFeedback)
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
         setupButtons()
         setupReferenceControls()
