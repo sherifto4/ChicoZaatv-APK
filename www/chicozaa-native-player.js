@@ -20,7 +20,7 @@
         return nativePlugin;
     }
     function canPlay(url, kind) {
-        if (kind === 'embed' || typeof url !== 'string' || !url.trim() || !isAndroidNative()) return false;
+        if (!['hls', 'dash', 'file', 'embed'].includes(String(kind || 'file').toLowerCase()) || typeof url !== 'string' || !url.trim() || !isAndroidNative()) return false;
         try {
             const parsed = new URL(url, window.location.href);
             return parsed.protocol === 'http:' || parsed.protocol === 'https:';
