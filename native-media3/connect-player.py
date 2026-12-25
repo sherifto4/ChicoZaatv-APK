@@ -29,6 +29,31 @@ native_initialize = """            // Android uses SHERIF PLAYER (Media3) exclus
             }"""
 html = html.replace(initialize_marker, native_initialize, 1)
 
+play_stream_marker = "async function playStream(streamData) {"
+if html.count(play_stream_marker) != 1:
+    raise SystemExit("Could not safely identify playStream.")
+native_play_stream = """async function playStream(streamData) {
+            // On Android, do not reveal or initialize the legacy HTML player even briefly.
+            // Keep the channel list underneath and open the original SHERIF PLAYER Activity.
+            if (window.ChicoZaaNativePlayer && window.ChicoZaaNativePlayer.isAndroidNative()) {
+                currentSection = 'player';
+                currentStream = streamData;
+                attemptedServers = new Set();
+                const lastWorkingServer = localStorage.getItem('lastWorkingServer_' + streamData.name) || 'url';
+                const firstServer = lastWorkingServer in streamData && isValidUrl(streamData[lastWorkingServer])
+                    ? lastWorkingServer
+                    : serverOrder.find(key => streamData[key] && isValidUrl(streamData[key]));
+                if (!firstServer) {
+                    console.error('This channel has no valid configured stream URL.');
+                    goBack();
+                    return;
+                }
+                await switchServer(firstServer);
+                return;
+            }
+"""
+html = html.replace(play_stream_marker, native_play_stream, 1)
+
 function_marker = "async function switchServer(serverKey, automatic = false)"
 if html.count(function_marker) != 1:
     raise SystemExit("Could not safely identify switchServer.")
