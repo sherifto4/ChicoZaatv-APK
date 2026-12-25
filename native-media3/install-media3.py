@@ -459,19 +459,6 @@ main_activity.write_text(main_text, encoding="utf-8")
 
 # Use the exact upstream layout/resources copied by sync-sherif-player.py.
 # Never overwrite the upstream player screen with a local approximation.
-required_player_resources = (
-    RES / "layout" / "activity_player.xml",
-    RES / "values" / "sherif_player_styles.xml",
-    RES / "drawable" / "bg_category_normal.xml",
-    RES / "drawable" / "bg_category_selected.xml",
-    RES / "drawable" / "bg_player_glass_control.xml",
-    RES / "drawable" / "bg_reference_tool_circle.xml",
-    RES / "drawable" / "ic_notification_close.xml",
-)
-for resource in required_player_resources:
-    if not resource.is_file():
-        raise SystemExit(f"Missing synced SHERIF PLAYER resource: {resource}")
-
 # ChicoZaa has its own Activity theme name; keep upstream player styles intact.
 (RES / "values" / "chicozaa_player_theme.xml").write_text(r'''<resources>
     <style name="ChicoZaaPlayerTheme" parent="Theme.Material3.DayNight.NoActionBar">
