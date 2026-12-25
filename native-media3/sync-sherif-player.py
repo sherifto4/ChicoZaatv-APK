@@ -23,12 +23,12 @@ activity = activity.replace("class PlayerActivity :", "class ChicoZaaPlayerActiv
 # back to ChicoZaa's legacy HTML/Plyr player.
 activity = activity.replace(
     "import android.widget.TextView",
-    "import android.widget.TextView\\nimport android.webkit.WebView\\nimport android.webkit.WebViewClient\\nimport android.webkit.WebChromeClient",
+    "import android.widget.TextView\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nimport android.webkit.WebChromeClient",
     1
 )
 activity = activity.replace(
     "    private lateinit var playerView: PlayerView",
-    "    private lateinit var playerView: PlayerView\\n    private var embedWebView: WebView? = null",
+    "    private lateinit var playerView: PlayerView\n    private var embedWebView: WebView? = null",
     1
 )
 embed_mode = """        if (intent.getStringExtra("chicozaa_stream_kind") == "embed") {
@@ -61,19 +61,6 @@ indent = content_match.group(1)
 embed_block = embed_mode.replace("\\n", "\n")
 embed_block = "\n".join((indent + line[8:] if line.startswith("        ") else line) for line in embed_block.split("\n"))
 activity = activity[:content_match.start()] + embed_block + activity[content_match.end():]
-back_mode = """    @Deprecated("Deprecated in Android API")
-    override fun onBackPressed() {
-        val web = embedWebView
-        if (web != null && web.canGoBack()) web.goBack() else super.onBackPressed()
-    }
-
-    override fun onDestroy() {
-        embedWebView?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }
-        embedWebView = null
-        super.onDestroy()
-    }
-
-"""
 if "    override fun onStart() {" not in activity:
     raise SystemExit("Could not locate SHERIF PLAYER Activity lifecycle insertion point.")
 # Adapt the upstream lifecycle methods in place. Do not inject duplicate overrides.
