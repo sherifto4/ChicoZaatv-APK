@@ -4,6 +4,9 @@
     let nativePlugin = null;
     function getCapacitor() { return window.Capacitor || null; }
     function isAndroidNative() {
+        // This bridge is injected only into the generated Android app asset.
+        // Do not depend on Capacitor's optional platform helper to suppress HTML playback.
+        if (window.__CHICOZAA_ANDROID_APP__ === true) return true;
         const capacitor = getCapacitor();
         try {
             return !!(capacitor &&
