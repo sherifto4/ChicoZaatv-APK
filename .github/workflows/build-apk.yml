@@ -3,12 +3,16 @@ name: Build ChicoZaa Android APK
 
 on:
   workflow_dispatch:
+  repository_dispatch:
+    types: [sherif-player-updated]
   push:
     branches:
       - main
   pull_request:
     branches:
       - main
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -20,6 +24,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Checkout latest SHERIF PLAYER source
+        uses: actions/checkout@v4
+        with:
+          repository: sherifto4/SHERIF_PLAYER
+          ref: main
+          path: sherif-player-source
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -56,6 +67,11 @@ jobs:
         run: |
           set -e
           python3 native-media3/install-media3.py
+
+      - name: Sync latest SHERIF PLAYER into ChicoZaa
+        run: |
+          set -e
+          python3 native-media3/sync-sherif-player.py
 
       - name: Connect Native Player to Android Web Copy
         run: |
