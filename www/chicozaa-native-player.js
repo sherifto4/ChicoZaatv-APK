@@ -26,12 +26,12 @@
             return parsed.protocol === 'http:' || parsed.protocol === 'https:';
         } catch (_error) { return false; }
     }
-    async function open(url) {
+    async function open(url, kind) {
         const plugin = getPlugin();
         if (!plugin || typeof plugin.open !== 'function') {
             throw new Error('مشغل SHERIF PLAYER غير متاح على هذا الجهاز');
         }
-        await plugin.open({ url: String(url) });
+        await plugin.open({ url: String(url), kind: String(kind || "file") });
         return true;
     }
     window.ChicoZaaNativePlayer = Object.freeze({
