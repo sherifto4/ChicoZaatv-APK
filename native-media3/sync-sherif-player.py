@@ -40,7 +40,7 @@ upstream_styles = (RES_SOURCE / "values/styles.xml").read_text(encoding="utf-8")
 # AppTheme already belongs to Capacitor/ChicoZaa. Import only the original
 # SHERIF PLAYER control styles to avoid a duplicate Android resource name.
 upstream_styles, removed_app_theme = re.subn(
-    r'<style\s+name="AppTheme"\b.*?</style>',
+    r'<style\s+name=["\\']AppTheme["\\'][^>]*>.*?</style>',
     "",
     upstream_styles,
     count=1,
