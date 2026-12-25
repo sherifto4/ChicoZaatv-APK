@@ -91,7 +91,7 @@ server_methods = """    private fun readChicoZaaServerOptions(): List<ChicoZaaSe
     }
 
 """
-embed_mode = """        if (intent.getStringExtra("chicozaa_stream_kind") == "embed") {
+embed_mode = """        if (currentStreamKind == "embed") {
             val embed = WebView(this).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -101,7 +101,38 @@ embed_mode = """        if (intent.getStringExtra("chicozaa_stream_kind") == "em
                 webChromeClient = WebChromeClient()
             }
             embedWebView = embed
-            setContentView(embed)
+            val root = android.widget.FrameLayout(this)
+            root.addView(embed, android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            val topBar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(8, 0, 12, 0)
+                setBackgroundColor(0xCC101014.toInt())
+            }
+            val back = Button(this).apply {
+                text = "‹"
+                setOnClickListener { finish() }
+            }
+            val title = TextView(this).apply {
+                text = "SHERIF PLAYER"
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val server = Button(this).apply { text = "السيرفر" }
+            topBar.addView(back, LinearLayout.LayoutParams(52, 52))
+            topBar.addView(title, LinearLayout.LayoutParams(0, 52, 1f))
+            topBar.addView(server, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, 48
+            ))
+            root.addView(topBar, android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 56, Gravity.TOP
+            ))
+            setContentView(root)
+            setupChicoZaaServerButton(server)
             val target = intent.dataString
             if (!target.isNullOrBlank()) embed.loadUrl(target)
             return
