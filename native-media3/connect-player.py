@@ -38,26 +38,23 @@ native_play_stream = """async function playStream(streamData) {
             if (window.ChicoZaaNativePlayer && window.ChicoZaaNativePlayer.isAndroidNative()) {
                 // Android has no HTML video player. Open SHERIF PLAYER directly,
                 // before touching the legacy player container or its <video> element.
-                currentSection = 'player';
-                currentStream = streamData;
-                attemptedServers = new Set();
+                // Keep the channel list intact underneath the native Activity.
+                // The Android build has no legacy HTML player to clean up.
                 const lastWorkingServer = localStorage.getItem('lastWorkingServer_' + streamData.name) || 'url';
                 const firstServer = lastWorkingServer in streamData && isValidUrl(streamData[lastWorkingServer])
                     ? lastWorkingServer
                     : serverOrder.find(key => streamData[key] && isValidUrl(streamData[key]));
                 if (!firstServer) {
                     console.error('This channel has no valid configured stream URL.');
-                    goBack();
                     return;
                 }
                 const url = streamData[firstServer];
                 const kind = getStreamKind(url);
                 try {
                     await window.ChicoZaaNativePlayer.open(url, kind, streamData, firstServer);
-                    goBack();
+                    // Do not call legacy goBack()/cleanupPlayer after opening the native Activity.
                 } catch (nativeError) {
                     console.error('SHERIF PLAYER could not be opened:', nativeError);
-                    goBack();
                 }
                 return;
             }
@@ -115,14 +112,11 @@ native_hook = """            try {
                     try {
                         await window.ChicoZaaNativePlayer.open(url, kind, currentStream, serverKey);
                         hideSpinner();
-                        // Restore the ChicoZaa channel list underneath the native Activity.
-                        // This prevents a black WebView player overlay when the user presses Back.
-                        goBack();
+                        // Keep the channel list intact beneath the native Activity.
                         return;
                     } catch (nativeError) {
                         console.error('SHERIF PLAYER could not be opened:', nativeError);
                         hideSpinner();
-                        goBack();
                         return;
                     }
                 }
@@ -135,7 +129,6 @@ native_hook = """            try {
                 ) {
                     console.error('SHERIF PLAYER bridge rejected this stream; legacy player is disabled on Android.');
                     hideSpinner();
-                    goBack();
                     return;
                 }
 
