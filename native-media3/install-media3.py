@@ -136,12 +136,12 @@ for gradle_file in gradle_files:
     upgraded = gradle_text
     upgraded = re.sub(
         r"(com\.android\.tools\.build:gradle:)[0-9.]+",
-        r"\\g<1>8.10.2",
+        r"\g<1>8.10.2",
         upgraded,
     )
     upgraded = re.sub(
         r"(com\.android\.application['\"]?\s+version\s+['\"])[0-9.]+(['\"])",
-        r"\\g<1>8.10.2\\g<2>",
+        r"\g<1>8.10.2\g<2>",
         upgraded,
     )
     upgraded = re.sub(
