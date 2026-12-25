@@ -390,12 +390,23 @@ if "com.sherifto4.chicozaatv.PlaybackService" not in manifest_text:
     manifest_text = manifest_text.replace("</application>", service_entry + "\n    </application>", 1)
 
 for permission in (
+    '<uses-permission android:name="android.permission.INTERNET" />',
+    '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
     '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
 ):
     if permission not in manifest_text:
         manifest_text = manifest_text.replace("<application", permission + "\n    <application", 1)
+
+# SHERIF PLAYER supports existing HTTP as well as HTTPS channel URLs.
+application_tag = re.search(r"<application\\b[^>]*>", manifest_text, re.S)
+if not application_tag:
+    raise SystemExit("Could not locate Android application manifest tag.")
+if "android:usesCleartextTraffic=" not in application_tag.group(0):
+    tag = application_tag.group(0)
+    tag = tag[:-1] + ' android:usesCleartextTraffic="true">'
+    manifest_text = manifest_text[:application_tag.start()] + tag + manifest_text[application_tag.end():]
 
 manifest.write_text(manifest_text, encoding="utf-8")
 
