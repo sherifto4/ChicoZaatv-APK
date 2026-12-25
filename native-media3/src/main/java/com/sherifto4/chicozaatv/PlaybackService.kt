@@ -86,8 +86,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
-        const val ACTION_CLOSE_PLAYER = "com.sherifto.sherifplayer.action.CLOSE_PLAYER"
-        private const val CLOSE_PLAYER_ACTION = "com.sherifto.sherifplayer.action.NOTIFICATION_CLOSE"
+        const val ACTION_CLOSE_PLAYER = "com.sherifto4.chicozaatv.action.CLOSE_PLAYER"
+        private const val CLOSE_PLAYER_ACTION = "com.sherifto4.chicozaatv.action.NOTIFICATION_CLOSE"
         private val CLOSE_PLAYER_COMMAND = SessionCommand(CLOSE_PLAYER_ACTION, Bundle.EMPTY)
     }
 }
