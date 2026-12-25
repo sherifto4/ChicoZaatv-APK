@@ -38,10 +38,10 @@
         try {
             const parsed = new URL(String(value), window.location.href);
             const path = parsed.pathname.toLowerCase();
-            if (/\\.m3u8$/.test(path)) return 'hls';
-            if (/\\.mpd$/.test(path)) return 'dash';
-            if (/\\.(mp4|m4v|mov|webm|ogv|ogg|mp3|m4a|aac|ts)$/.test(path)) return 'file';
-            if (/\\/(embed|player|video)\\//.test(path) || /[?&](embed|iframe)=true(?:&|$)/i.test(parsed.search)) return 'embed';
+            if (/\.m3u8$/.test(path)) return 'hls';
+            if (/\.mpd$/.test(path)) return 'dash';
+            if (/\.(mp4|m4v|mov|webm|ogv|ogg|mp3|m4a|aac|ts)$/.test(path)) return 'file';
+            if (/\/(embed|player|video)\//.test(path) || /[?&](embed|iframe)=true(?:&|$)/i.test(parsed.search)) return 'embed';
             return 'file';
         } catch (_error) { return 'file'; }
     }
@@ -49,7 +49,7 @@
         if (!streamData || typeof streamData !== 'object') return [];
         return SERVER_DEFINITIONS.map(([key, label]) => {
             const value = streamData[key];
-            if (typeof value !== 'string' || !/^https?:\\/\\//i.test(value.trim())) return null;
+            if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) return null;
             return { key, label, url: value.trim(), kind: detectKind(value) };
         }).filter(Boolean);
     }
