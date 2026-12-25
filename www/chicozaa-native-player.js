@@ -73,23 +73,45 @@
             return { key, label, url: value.trim(), kind: detectKind(value) };
         }).filter(Boolean);
     }
+    async function logEvent(source, message) {
+        try {
+            const plugin = getPlugin();
+            if (plugin && typeof plugin.logEvent === 'function') {
+                await plugin.logEvent({ source: String(source || 'WEB'), message: String(message || 'Unknown error') });
+            }
+        } catch (_ignored) {}
+    }
+    async function exportDiagnostics() {
+        const plugin = getPlugin();
+        if (!plugin || typeof plugin.exportDiagnostics !== 'function') {
+            throw new Error('ميزة تصدير تقرير الأخطاء غير متاحة');
+        }
+        return plugin.exportDiagnostics();
+    }
     async function open(url, kind, streamData, selectedServer) {
         const plugin = getPlugin();
         if (!plugin || typeof plugin.open !== 'function') {
             throw new Error('مشغل SHERIF PLAYER غير متاح على هذا الجهاز');
         }
         const servers = collectServers(streamData);
-        await plugin.open({
+        try {
+            await plugin.open({
             url: String(url),
             kind: String(kind || "file"),
             serversJson: JSON.stringify(servers),
-            selectedServer: String(selectedServer || '')
-        });
-        return true;
+                selectedServer: String(selectedServer || '')
+            });
+            return true;
+        } catch (error) {
+            await logEvent('JS_OPEN_PLAYER_ERROR', error && (error.stack || error.message) || String(error));
+            throw error;
+        }
     }
     window.ChicoZaaNativePlayer = Object.freeze({
         isAndroidNative: isAndroidNative,
         canPlay: canPlay,
-        open: open
+        open: open,
+        logEvent: logEvent,
+        exportDiagnostics: exportDiagnostics
     });
 })(window);
