@@ -43,6 +43,8 @@ class ChicoZaaPlayerPlugin : Plugin() {
             ).apply {
                 setDataAndType(Uri.parse(url), mimeType)
                 putExtra("chicozaa_stream_kind", streamKind)
+                putExtra("chicozaa_servers_json", call.getString("serversJson") ?: "[]")
+                putExtra("chicozaa_selected_server", call.getString("selectedServer") ?: "")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
