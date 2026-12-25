@@ -194,7 +194,7 @@ embed_mode = """        if (currentStreamKind == "embed") {
                 ViewGroup.LayoutParams.MATCH_PARENT, 56, Gravity.TOP
             ))
             setContentView(root)
-            setupChicoZaaServerButton(server)
+            server.visibility = View.GONE
             val target = intent.dataString
             if (!target.isNullOrBlank()) embed.loadUrl(target)
             return
@@ -401,7 +401,7 @@ if "playerOpenLocalButton" not in player_xml:
     title_end = player_xml.find(">", title_pos)
     if title_pos < 0 or title_end < 0:
         raise SystemExit("Could not locate SHERIF PLAYER title for local file picker.")
-    local_button = '<TextView android:id="@+id/playerOpenLocalButton" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="فتح ملف" android:textColor="#FFFFFF" android:textSize="12sp" android:background="@drawable/bg_category_normal" android:clickable="true" android:focusable="true"/>'
+    local_button = '<TextView android:id="@+id/playerOpenLocalButton" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="فتح ملف" android:visibility="gone" android:textColor="#FFFFFF" android:textSize="12sp" android:background="@drawable/bg_category_normal" android:clickable="true" android:focusable="true"/>'
     player_xml = player_xml[:title_end + 1] + local_button + player_xml[title_end + 1:]
 player_layout.write_text(player_xml, encoding="utf-8")
 (RES_TARGET / "drawable").mkdir(parents=True, exist_ok=True)
