@@ -1769,6 +1769,13 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             document.querySelectorAll('.server-btn').forEach(btn => {
                 btn.classList.toggle('active', getServerLabel(serverKey) === btn.textContent);
             });
+
+            // Hide the previous channel's decoded frame immediately, before async teardown.
+            const switchingVideo = document.getElementById('player');
+            const switchingWrapper = document.querySelector('#playerContainer .plyr__video-wrapper');
+            if (switchingVideo) switchingVideo.style.visibility = 'hidden';
+            if (switchingWrapper) switchingWrapper.style.backgroundColor = '#000';
+            showSpinner();
             await cleanupPlayer(false);
             if (attemptId !== playerAttemptId || currentSection !== 'player') return;
             showSpinner();
@@ -1778,6 +1785,12 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             const playerContainer = document.getElementById('playerContainer');
             if (!videoElement || !playerContainer) return;
             videoElement.style.display = 'block';
+            videoElement.style.visibility = 'hidden';
+            const revealCurrentStream = () => {
+                if (attemptId !== playerAttemptId || currentSection !== 'player') return;
+                videoElement.style.visibility = 'visible';
+            };
+            videoElement.addEventListener('playing', revealCurrentStream);
             const kind = getStreamKind(url);
             let autoplayBlocked = false;
             let failed = false;
@@ -1908,6 +1921,7 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                     videoElement.removeAttribute('src');
                     videoElement.querySelectorAll('source').forEach(source => source.remove());
                     videoElement.load();
+                    videoElement.style.visibility = 'hidden';
                     videoElement.style.display = 'none';
                 }
                 const plyrRoot = document.querySelector('#playerContainer .plyr');
