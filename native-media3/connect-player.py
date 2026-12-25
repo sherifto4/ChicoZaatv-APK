@@ -73,7 +73,7 @@ html = html.replace(embed_marker, native_hook, 1)
 if html.count("window.ChicoZaaNativePlayer.canPlay(url, kind)") != 1:
     raise SystemExit("Native player connection verification failed.")
 if html.count("if (kind === 'embed') {") != 1 or "embedFrame.src = url;" not in html:
-    raise SystemExit("Original Embed implementation was not preserved.")
+    raise SystemExit("Browser Embed fallback was not preserved.")
 if "dist/plyr.min.js" in html:
     raise SystemExit("Legacy Plyr library is still included in the Android page.")
 if "window.ChicoZaaNativePlayer.isAndroidNative()" not in html:
@@ -82,5 +82,5 @@ if "window.ChicoZaaNativePlayer.isAndroidNative()" not in html:
 INDEX.write_text(html, encoding="utf-8")
 print("SHERIF PLAYER is the only native direct-media player.")
 print("Legacy Plyr library and initialization removed from the Android build.")
-print("Embed pages remain inside ChicoZaa WebView.")
+print("Android Embed pages are routed into SHERIF PLAYER Activity WebView.")
 print("Original www/index.html remains unchanged for web builds.")
