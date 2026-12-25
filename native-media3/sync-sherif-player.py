@@ -361,21 +361,6 @@ if not diagnostics_source.is_file():
     raise SystemExit("ChicoZaaDiagnostics.kt source is missing.")
 shutil.copy2(diagnostics_source, JAVA_TARGET / "ChicoZaaDiagnostics.kt")
 
-# Keep the integrated screen focused on playback only: no server picker or local-app button.
-activity = activity.replace("import org.json.JSONArray\n", "")
-activity = re.sub(r"\n\s*    private val localVideoPicker = registerForActivityResult\(ActivityResultContracts.OpenDocument\(\)\) \{ uri ->[\s\S]*?\n    \}", "", activity, count=1)
-activity = re.sub(r"\n\s*    private var serverOptions: List<ChicoZaaServerOption> = emptyList\(\)[\s\S]*?private data class ChicoZaaServerOption\([^\n]+\)", "\n    private var currentStreamKind: String = \"file\"\n    private var playbackErrorDialogShowing = false", activity, count=1)
-activity = re.sub(r"\n\s*    private fun readChicoZaaServerOptions\(\): List<ChicoZaaServerOption> \{[\s\S]*?\n    private fun connectPlaybackSession\(\)", "\n    private fun connectPlaybackSession()", activity, count=1)
-activity = re.sub(r"\n\s*findViewById<TextView>\(R.id.playerOpenLocalButton\)\.setOnClickListener \{[\s\S]*?\n        \}", "", activity, count=1)
-activity = re.sub(r"\n\s*setupChicoZaaServerButton\(findViewById\(R.id.playerServerButton\)\)", "", activity)
-activity = re.sub(r"\n\s*val server = Button\(this\)\.apply \{ text = \"السيرفر\" \}\n", "\n", activity, count=1)
-activity = re.sub(r"\n\s*topBar\.addView\(server, LinearLayout\.LayoutParams\([\s\S]*?\n            \)", "", activity, count=1)
-activity = re.sub(r"\n\s*setupChicoZaaServerButton\(server\)", "", activity, count=1)
-activity = re.sub(r"\n\s*serverOptions = readChicoZaaServerOptions\(\)\n\s*selectedServerKey = intent\.getStringExtra\(\"chicozaa_selected_server\"\) \?: \"\"\n", "\n", activity, count=1)
-for removed in ("playerOpenLocalButton", "localVideoPicker", "playerServerButton", "setupChicoZaaServerButton", "showChicoZaaServerPicker", "readChicoZaaServerOptions", "switchChicoZaaServer", "ChicoZaaServerOption", "selectedServerKey", "serverOptions", "JSONArray"):
-    if removed in activity:
-        raise SystemExit("Player-only cleanup left reference: " + removed)
-
 (JAVA_TARGET / "ChicoZaaPlayerActivity.kt").write_text(activity, encoding="utf-8")
 
 service = (JAVA_SOURCE / "PlaybackService.kt").read_text(encoding="utf-8")
