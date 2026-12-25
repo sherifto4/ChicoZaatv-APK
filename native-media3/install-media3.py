@@ -123,7 +123,6 @@ root_text = re.sub(
     root_text
 )
 root_text = re.sub(
-    r"(com\.android\.application['\"]?\s+version\s+['\"])[0-9.]+",
     r"\g<1>8.13.2",
     root_text
 )
