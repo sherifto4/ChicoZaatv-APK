@@ -36,6 +36,8 @@ native_play_stream = """async function playStream(streamData) {
             // On Android, do not reveal or initialize the legacy HTML player even briefly.
             // Keep the channel list underneath and open the original SHERIF PLAYER Activity.
             if (window.ChicoZaaNativePlayer && window.ChicoZaaNativePlayer.isAndroidNative()) {
+                // Android has no HTML video player. Open SHERIF PLAYER directly,
+                // before touching the legacy player container or its <video> element.
                 currentSection = 'player';
                 currentStream = streamData;
                 attemptedServers = new Set();
@@ -48,7 +50,15 @@ native_play_stream = """async function playStream(streamData) {
                     goBack();
                     return;
                 }
-                await switchServer(firstServer);
+                const url = streamData[firstServer];
+                const kind = getStreamKind(url);
+                try {
+                    await window.ChicoZaaNativePlayer.open(url, kind, streamData, firstServer);
+                    goBack();
+                } catch (nativeError) {
+                    console.error('SHERIF PLAYER could not be opened:', nativeError);
+                    goBack();
+                }
                 return;
             }
 """
@@ -64,7 +74,22 @@ if script_open < 0:
 
 script_tag = '<script src="./chicozaa-native-player.js"></script>\n'
 if "chicozaa-native-player.js" not in html:
-    html = html[:script_open] + script_tag + html[script_open:]
+    # This file is injected only into the generated Android asset, never the web source.
+    # The marker makes native routing deterministic even on Capacitor builds whose
+    # platform helper is not exposed early enough during page startup.
+    html = html[:script_open] + '<script>window.__CHICOZAA_ANDROID_APP__ = true;</script>\\n' + script_tag + html[script_open:]
+
+# Remove the HTML5 video element itself from Android. Leaving controls on this
+# element lets WebView render its own legacy playback UI when native routing fails.
+html, video_removed = re.subn(
+    r'<video\\b(?=[^>]*\\bid="player")[^>]*>\\s*</video>',
+    '',
+    html,
+    count=1,
+    flags=re.I,
+)
+if video_removed != 1:
+    raise SystemExit("Could not safely remove the legacy HTML5 video element from Android.")
 
 embed_marker = "            try {\n                if (kind === 'embed') {"
 if html.count(embed_marker) != 1:
