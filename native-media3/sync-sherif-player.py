@@ -363,6 +363,34 @@ shutil.copy2(diagnostics_source, JAVA_TARGET / "ChicoZaaDiagnostics.kt")
 service = (JAVA_SOURCE / "PlaybackService.kt").read_text(encoding="utf-8")
 service = service.replace("package com.sherifto.sherifplayer.player", "package com.sherifto4.chicozaatv", 1)
 service = service.replace("com.sherifto.sherifplayer", "com.sherifto4.chicozaatv")
+service = service.replace(
+    "import androidx.media3.exoplayer.ExoPlayer",
+    """import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory""",
+    1,
+)
+old_player_builder = "        val exoPlayer = ExoPlayer.Builder(this).build().apply {"
+new_player_builder = """        // Browser-compatible requests and redirects improve HLS/DASH host compatibility.
+        // DefaultDataSource retains support for content:// and file:// local videos.
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+            .setDefaultRequestProperties(
+                mapOf("Accept" to "*/*", "Accept-Language" to "en-US,en;q=0.9,ar;q=0.8")
+            )
+        val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpFactory))
+        val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build().apply {"""
+if service.count(old_player_builder) != 1:
+    raise SystemExit("Could not safely configure the SHERIF PLAYER HTTP data source.")
+service = service.replace(old_player_builder, new_player_builder, 1)
+if "DefaultHttpDataSource.Factory()" not in service or "DefaultDataSource.Factory(this, httpFactory)" not in service:
+    raise SystemExit("SHERIF PLAYER HTTP data source configuration is incomplete.")
 if "package com.sherifto4.chicozaatv" not in service:
     raise SystemExit("Could not safely adapt the upstream SHERIF PLAYER service.")
 service = service.replace(
