@@ -19,8 +19,25 @@
     }
     function getPlugin() {
         if (!isAndroidNative()) return null;
-        if (!nativePlugin) nativePlugin = getCapacitor().registerPlugin(PLUGIN_NAME);
-        return nativePlugin;
+        if (nativePlugin) return nativePlugin;
+
+        const capacitor = getCapacitor();
+        if (!capacitor) return null;
+
+        // Capacitor's native bridge exposes manually registered Android plugins
+        // through Capacitor.Plugins. registerPlugin() is a bundler API and is not
+        // guaranteed to exist on the global Capacitor object in a plain script.
+        if (capacitor.Plugins && capacitor.Plugins[PLUGIN_NAME]) {
+            nativePlugin = capacitor.Plugins[PLUGIN_NAME];
+            return nativePlugin;
+        }
+
+        if (typeof capacitor.registerPlugin === 'function') {
+            nativePlugin = capacitor.registerPlugin(PLUGIN_NAME);
+            return nativePlugin;
+        }
+
+        return null;
     }
     function canPlay(url, kind) {
         if (!['hls', 'dash', 'file', 'embed'].includes(String(kind || 'file').toLowerCase()) || typeof url !== 'string' || !url.trim() || !isAndroidNative()) return false;
