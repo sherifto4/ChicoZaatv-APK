@@ -107,6 +107,38 @@
             throw error;
         }
     }
+    function installDiagnosticsShortcut() {
+        const mount = async function () {
+            try {
+                const plugin = getPlugin();
+                if (!plugin || typeof plugin.hasDiagnostics !== 'function') return;
+                const status = await plugin.hasDiagnostics();
+                if (!status || !status.available || document.getElementById('chicozaa-diagnostics-export')) return;
+                const button = document.createElement('button');
+                button.id = 'chicozaa-diagnostics-export';
+                button.type = 'button';
+                button.textContent = 'إرسال تقرير الأخطاء';
+                button.setAttribute('aria-label', 'حفظ تقرير أخطاء ChicoZaa');
+                button.style.cssText = 'position:fixed;z-index:2147483647;left:12px;bottom:18px;padding:12px 15px;border:1px solid #ff5252;border-radius:22px;background:#171717;color:#fff;font:bold 13px sans-serif;box-shadow:0 3px 16px #0008;';
+                button.addEventListener('click', async function () {
+                    button.disabled = true;
+                    button.textContent = 'جاري حفظ التقرير...';
+                    try {
+                        await exportDiagnostics();
+                        button.textContent = 'تم حفظ التقرير';
+                        window.alert('تم حفظ تقرير الأخطاء باسم ChicoZaa-Diagnostics.txt داخل مجلد التنزيلات. ابعته هنا كمرفق.');
+                    } catch (error) {
+                        button.textContent = 'تعذر حفظ التقرير';
+                        window.alert(error && error.message ? error.message : 'تعذر حفظ التقرير');
+                        button.disabled = false;
+                    }
+                });
+                document.body.appendChild(button);
+            } catch (_error) {}
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
+        else mount();
+    }
     window.ChicoZaaNativePlayer = Object.freeze({
         isAndroidNative: isAndroidNative,
         canPlay: canPlay,
@@ -114,4 +146,12 @@
         logEvent: logEvent,
         exportDiagnostics: exportDiagnostics
     });
+    window.addEventListener('error', function (event) {
+        logEvent('WEBVIEW_JS_ERROR', (event.message || 'JavaScript error') + ' at ' + (event.filename || '') + ':' + (event.lineno || 0));
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+        const reason = event.reason;
+        logEvent('WEBVIEW_PROMISE_REJECTION', reason && (reason.stack || reason.message) || String(reason));
+    });
+    installDiagnosticsShortcut();
 })(window);
