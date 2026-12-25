@@ -58,13 +58,13 @@ for file in gradle_files:
 
     updated = re.sub(
         r"(\bcompileSdkVersion\s*=?\s*)\d+",
-        r"\g<1>35",
+        r"\g<1>36",
         updated
     )
 
     updated = re.sub(
         r"(\bcompileSdk\s*=?\s*)\d+",
-        r"\g<1>35",
+        r"\g<1>36",
         updated
     )
 
