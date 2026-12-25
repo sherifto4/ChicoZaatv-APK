@@ -238,7 +238,7 @@ activity = activity.replace(
 )
 activity = activity.replace(
     '            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD',
-    '            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD\\n            requestedKind == "file" -> "video/*"',
+    '            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD\n            requestedKind == "file" -> "video/*"',
     1,
 )
 activity = activity.replace(
