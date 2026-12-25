@@ -70,12 +70,12 @@ for file in gradle_files:
 
     # Media3 1.11.1 requires Android API 23 or newer.
     updated = re.sub(
-        r"(\bminSdkVersion\\s*=?\\s*)\\d+",
+        r"(\bminSdkVersion\s*=?\s*)\d+",
         r"\g<1>23",
         updated
     )
     updated = re.sub(
-        r"(\bminSdk\\s*=?\\s*)\\d+",
+        r"(\bminSdk\s*=?\s*)\d+",
         r"\g<1>23",
         updated
     )
