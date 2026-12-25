@@ -28,7 +28,7 @@ activity = activity.replace(
 )
 activity = activity.replace(
     "    private lateinit var playerView: PlayerView",
-    "    private lateinit var playerView: PlayerView\n    private var embedWebView: WebView? = null\n    private var serverOptions: List<ChicoZaaServerOption> = emptyList()\n    private var selectedServerKey: String = \"\"\n    private var currentStreamKind: String = \"file\"\n    private var serverButton: TextView? = null\n    private data class ChicoZaaServerOption(val key: String, val label: String, val url: String, val kind: String)",
+    "    private lateinit var playerView: PlayerView\n    private var embedWebView: WebView? = null\n    private var serverOptions: List<ChicoZaaServerOption> = emptyList()\n    private var selectedServerKey: String = \"\"\n    private var currentStreamKind: String = \"file\"\n    private var serverButton: TextView? = null\n    private var playbackErrorDialogShowing = false\n    private data class ChicoZaaServerOption(val key: String, val label: String, val url: String, val kind: String)",
     1
 )
 server_methods = """    private fun readChicoZaaServerOptions(): List<ChicoZaaServerOption> {
@@ -97,7 +97,18 @@ embed_mode = """        if (currentStreamKind == "embed") {
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 settings.loadsImagesAutomatically = true
-                webViewClient = WebViewClient()
+                webViewClient = object : WebViewClient() {
+                    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                        if (request?.isForMainFrame == true && !isFinishing) {
+                            AlertDialog.Builder(this@ChicoZaaPlayerActivity)
+                                .setTitle("تعذر فتح رابط Embed")
+                                .setMessage(error?.description?.toString() ?: "تعذر تحميل صفحة الفيديو.")
+                                .setPositiveButton("إعادة المحاولة") { _, _ -> view?.reload() }
+                                .setNegativeButton("إبقاء المشغل مفتوحًا", null)
+                                .show()
+                        }
+                    }
+                }
                 webChromeClient = WebChromeClient()
             }
             embedWebView = embed
@@ -184,6 +195,32 @@ activity = activity.replace(
     1,
 )
 
+activity = activity.replace(
+    "                        show(detail)",
+    "                        showPlaybackError(detail)",
+    1,
+)
+activity = activity.replace(
+    "    private fun show(message: String) {",
+    """    private fun showPlaybackError(message: String) {
+        show(message)
+        if (playbackErrorDialogShowing || isFinishing) return
+        playbackErrorDialogShowing = true
+        AlertDialog.Builder(this)
+            .setTitle("تعذر تشغيل الفيديو")
+            .setMessage(message)
+            .setPositiveButton("إعادة المحاولة") { _, _ ->
+                playbackErrorDialogShowing = false
+                currentUri?.let { playUri(it, currentStreamKind) }
+            }
+            .setNegativeButton("إبقاء المشغل مفتوحًا", null)
+            .setOnDismissListener { playbackErrorDialogShowing = false }
+            .show()
+    }
+
+    private fun show(message: String) {""",
+    1,
+)
 activity = activity.replace(
     "        setupButtons()\n        setupReferenceControls()",
     "        setupButtons()\n        setupChicoZaaServerButton(findViewById(R.id.playerServerButton))\n        setupReferenceControls()",
