@@ -59,7 +59,7 @@ jobs:
       - name: Validate native player installer
         run: |
           set -e
-          python3 -m py_compile native-media3/install-media3.py native-media3/connect-player.py
+          python3 -m py_compile native-media3/install-media3.py native-media3/sync-sherif-player.py native-media3/connect-player.py
 
       - name: Prepare Capacitor Android
         run: |
