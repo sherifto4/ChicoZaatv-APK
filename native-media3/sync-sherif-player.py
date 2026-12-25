@@ -16,7 +16,7 @@ if not (JAVA_SOURCE / "PlaybackService.kt").is_file():
 JAVA_TARGET.mkdir(parents=True, exist_ok=True)
 activity = (JAVA_SOURCE / "PlayerActivity.kt").read_text(encoding="utf-8")
 activity = activity.replace("package com.sherifto.sherifplayer.player", "package com.sherifto4.chicozaatv", 1)
-activity = activity.replace("import com.sherifto.sherifplayer.R", "import com.sherifto4.chicozaatv.R")
+activity = activity.replace("com.sherifto.sherifplayer.R", "com.sherifto4.chicozaatv.R")
 activity = activity.replace("class PlayerActivity :", "class ChicoZaaPlayerActivity :", 1)
 if "class ChicoZaaPlayerActivity :" not in activity or "package com.sherifto4.chicozaatv" not in activity:
     raise SystemExit("Could not safely adapt the upstream SHERIF PLAYER Activity.")
