@@ -124,7 +124,7 @@ root_text = re.sub(
 )
 root_text = re.sub(
     r"(com\.android\.application['\"]?\s+version\s+['\"])[0-9.]+",
-    r"\g<1>8.9.1",
+    r"\g<1>8.10.2",
     root_text
 )
 root_gradle.write_text(root_text, encoding="utf-8")
@@ -135,12 +135,12 @@ for gradle_file in gradle_files:
     gradle_text = gradle_file.read_text(encoding="utf-8")
     upgraded = gradle_text
     upgraded = re.sub(
-        r"(com\\.android\\.tools\\.build:gradle:)[0-9.]+",
+        r"(com\.android\.tools\.build:gradle:)[0-9.]+",
         r"\\g<1>8.10.2",
         upgraded,
     )
     upgraded = re.sub(
-        r"(com\\.android\\.application['\\"]?\\s+version\\s+['\\"])[0-9.]+(['\\"])",
+        r"(com\.android\.application['\"]?\s+version\s+['\"])[0-9.]+(['\"])",
         r"\\g<1>8.10.2\\g<2>",
         upgraded,
     )
