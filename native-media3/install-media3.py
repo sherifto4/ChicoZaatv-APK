@@ -351,7 +351,7 @@ if "ChicoZaaPlayerActivity" not in manifest_text:
         1
     )
 
-# Ensure the advanced player Activity uses its Material theme and supports PiP.
+# Ensure the advanced player Activity always uses its AppCompat theme and supports PiP.
 activity_pattern = r'<activity(?=[^>]*android:name="com\.sherifto4\.chicozaatv\.ChicoZaaPlayerActivity")[^>]*/>'
 activity_match = re.search(activity_pattern, manifest_text, re.S)
 if not activity_match:
@@ -371,10 +371,29 @@ else:
     for attr, value in (
         ("android:supportsPictureInPicture", "true"),
         ("android:resizeableActivity", "true"),
-        ("android:theme", "@style/ChicoZaaPlayerTheme"),
     ):
-        if attr not in tag:
+        if attr in tag:
+            tag = re.sub(
+                rf'\\b{re.escape(attr)}="[^"]*"',
+                f'{attr}="{value}"',
+                tag,
+                count=1,
+            )
+        else:
             tag = tag[:-2] + f' {attr}="{value}" />'
+
+    # Always replace the theme, even if a previous installer pass inserted
+    # Android's non-AppCompat Theme.Material.NoActionBar value.
+    theme_attr = 'android:theme'
+    if re.search(rf'\\b{re.escape(theme_attr)}="[^"]*"', tag):
+        tag = re.sub(
+            rf'\\b{re.escape(theme_attr)}="[^"]*"',
+            'android:theme="@style/ChicoZaaPlayerTheme"',
+            tag,
+            count=1,
+        )
+    else:
+        tag = tag[:-2] + ' android:theme="@style/ChicoZaaPlayerTheme" />'
     manifest_text = manifest_text[:activity_match.start()] + tag + manifest_text[activity_match.end():]
 
 service_entry = """
