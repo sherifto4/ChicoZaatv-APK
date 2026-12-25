@@ -1,5 +1,5 @@
-
 from pathlib import Path
+import re
 
 PUBLIC = Path("android/app/src/main/assets/public")
 INDEX = PUBLIC / "index.html"
@@ -7,36 +7,47 @@ BRIDGE = PUBLIC / "chicozaa-native-player.js"
 
 if not INDEX.is_file():
     raise SystemExit(f"Missing generated Android page: {INDEX}")
-
 if not BRIDGE.is_file():
     raise SystemExit(f"Missing native player bridge: {BRIDGE}")
 
 html = INDEX.read_text(encoding="utf-8")
 
-function_marker = "async function switchServer(serverKey, automatic = false)"
+# Remove Plyr from the generated Android app; it remains available only to web builds.
+plyr_pattern = r'\s*<script src="https://cdn\.jsdelivr\.net/npm/plyr@[^"]+/dist/plyr\.min\.js"></script>'
+html, removed = re.subn(plyr_pattern, "", html, count=1)
+if removed != 1:
+    raise SystemExit("Could not safely remove the legacy Plyr library from Android.")
 
+initialize_marker = "            initializePlayer();"
+if html.count(initialize_marker) != 1:
+    raise SystemExit("Could not safely identify the legacy player initialization.")
+native_initialize = """            // Android uses SHERIF PLAYER (Media3) exclusively for direct media.
+            // Browser builds retain their existing web player.
+            if (!(window.ChicoZaaNativePlayer &&
+                  window.ChicoZaaNativePlayer.isAndroidNative())) {
+                initializePlayer();
+            }"""
+html = html.replace(initialize_marker, native_initialize, 1)
+
+function_marker = "async function switchServer(serverKey, automatic = false)"
 if html.count(function_marker) != 1:
     raise SystemExit("Could not safely identify switchServer.")
-
 function_pos = html.index(function_marker)
 script_open = html.rfind("<script", 0, function_pos)
-
 if script_open < 0:
     raise SystemExit("Could not identify the application script.")
 
 script_tag = '<script src="./chicozaa-native-player.js"></script>\n'
-
 if "chicozaa-native-player.js" not in html:
     html = html[:script_open] + script_tag + html[script_open:]
 
 embed_marker = "            try {\n                if (kind === 'embed') {"
-
 if html.count(embed_marker) != 1:
     raise SystemExit("Could not safely identify the original Embed section.")
 
 native_hook = """            try {
-                // Use the native player only for supported direct video links.
-                // Embed links always remain on the original player.
+                // Direct media is handled only by the integrated SHERIF PLAYER.
+                // Embed pages remain in ChicoZaa WebView; they are not media streams.
                 if (
                     kind !== 'embed' &&
                     window.ChicoZaaNativePlayer &&
@@ -47,31 +58,26 @@ native_hook = """            try {
                         hideSpinner();
                         return;
                     } catch (nativeError) {
-                        console.error(
-                            'Native player could not be opened:',
-                            nativeError
-                        );
-                        // Do not reopen the legacy Plyr player after a native failure.
+                        console.error('SHERIF PLAYER could not be opened:', nativeError);
                         hideSpinner();
                         return;
                     }
                 }
 
                 if (kind === 'embed') {"""
-
 html = html.replace(embed_marker, native_hook, 1)
 
 if html.count("window.ChicoZaaNativePlayer.canPlay(url, kind)") != 1:
     raise SystemExit("Native player connection verification failed.")
-
-if html.count("if (kind === 'embed') {") != 1:
-    raise SystemExit("Embed branch verification failed.")
-
-if "embedFrame.src = url;" not in html:
-    raise SystemExit("Original Embed implementation was not found.")
+if html.count("if (kind === 'embed') {") != 1 or "embedFrame.src = url;" not in html:
+    raise SystemExit("Original Embed implementation was not preserved.")
+if "dist/plyr.min.js" in html:
+    raise SystemExit("Legacy Plyr library is still included in the Android page.")
+if "window.ChicoZaaNativePlayer.isAndroidNative()" not in html:
+    raise SystemExit("Android legacy-player initialization guard is missing.")
 
 INDEX.write_text(html, encoding="utf-8")
-
-print("Native player bridge connected successfully.")
-print("Original www/index.html was not modified.")
-
+print("SHERIF PLAYER is the only native direct-media player.")
+print("Legacy Plyr library and initialization removed from the Android build.")
+print("Embed pages remain inside ChicoZaa WebView.")
+print("Original www/index.html remains unchanged for web builds.")
