@@ -48,7 +48,7 @@ embed_mode = """        if (intent.getStringExtra("chicozaa_stream_kind") == "em
         }
         setContentView(R.layout.activity_player)"""
 content_setup = re.compile(
-    r"(?m)^(\s*)setContentView\((?:com\.sherifto\.sherifplayer\.)?R\.layout\.activity_player\)\s*$"
+    r"(?m)^(\s*)setContentView\((?:[A-Za-z0-9_.]+\.)?R\.layout\.activity_player\)\s*$"
 )
 content_matches = list(content_setup.finditer(activity))
 if len(content_matches) != 1:
