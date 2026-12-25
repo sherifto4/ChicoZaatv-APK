@@ -2,6 +2,8 @@
 package com.sherifto4.chicozaatv
 
 import android.content.Intent
+import android.net.Uri
+import androidx.media3.common.MimeTypes
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
@@ -28,12 +30,19 @@ class ChicoZaaPlayerPlugin : Plugin() {
         }
 
         try {
+            val mimeType = when (streamKind) {
+                "hls" -> MimeTypes.APPLICATION_M3U8
+                "dash" -> MimeTypes.APPLICATION_MPD
+                else -> "video/*"
+            }
             val intent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse(url),
                 context,
                 ChicoZaaPlayerActivity::class.java
             ).apply {
-                putExtra(ChicoZaaPlayerActivity.EXTRA_URL, url)
-                putExtra(ChicoZaaPlayerActivity.EXTRA_MIME_TYPE, streamKind)
+                setDataAndType(Uri.parse(url), mimeType)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
             context.startActivity(intent)
