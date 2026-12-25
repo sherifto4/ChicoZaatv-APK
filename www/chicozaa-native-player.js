@@ -22,22 +22,46 @@
         if (nativePlugin) return nativePlugin;
 
         const capacitor = getCapacitor();
-        if (!capacitor) return null;
+        if (!capacitor) {
+            throw new Error('جسر Capacitor الأصلي غير متاح داخل التطبيق.');
+        }
 
-        // Capacitor's native bridge exposes manually registered Android plugins
-        // through Capacitor.Plugins. registerPlugin() is a bundler API and is not
-        // guaranteed to exist on the global Capacitor object in a plain script.
-        if (capacitor.Plugins && capacitor.Plugins[PLUGIN_NAME]) {
-            nativePlugin = capacitor.Plugins[PLUGIN_NAME];
+        // The native plugin is registered in MainActivity before BridgeActivity
+        // creates its bridge. Capacitor 6 exposes that registration here.
+        const plugins = capacitor.Plugins || {};
+        if (plugins[PLUGIN_NAME]) {
+            nativePlugin = plugins[PLUGIN_NAME];
             return nativePlugin;
         }
 
+        // Keep compatibility with builds that expose the registration helper globally.
         if (typeof capacitor.registerPlugin === 'function') {
             nativePlugin = capacitor.registerPlugin(PLUGIN_NAME);
             return nativePlugin;
         }
 
-        return null;
+        const registered = Array.isArray(capacitor.PluginHeaders)
+            ? capacitor.PluginHeaders.map(item => item && item.name).filter(Boolean)
+            : [];
+        throw new Error(
+            'إضافة ChicoZaaPlayer غير مسجلة في Android. الإضافات المتاحة: ' +
+            (registered.join(', ') || 'لا توجد إضافات ظاهرة')
+        );
+    }
+
+    function showError(message) {
+        try {
+            let notice = document.getElementById('chicozaa-native-launch-error');
+            if (!notice) {
+                notice = document.createElement('div');
+                notice.id = 'chicozaa-native-launch-error';
+                notice.setAttribute('role', 'alert');
+                notice.style.cssText = 'position:fixed;z-index:2147483647;left:16px;right:16px;top:18%;padding:16px;border:1px solid #ff5252;border-radius:14px;background:#171717;color:#fff;text-align:center;font: bold 14px/1.6 sans-serif;box-shadow:0 8px 30px #000b';
+                document.body.appendChild(notice);
+            }
+            notice.textContent = String(message || 'تعذر فتح المشغل.');
+            notice.style.display = 'block';
+        } catch (_ignored) {}
     }
     function canPlay(url, kind) {
         if (!['hls', 'dash', 'file', 'embed'].includes(String(kind || 'file').toLowerCase()) || typeof url !== 'string' || !url.trim() || !isAndroidNative()) return false;
@@ -89,20 +113,22 @@
         return plugin.exportDiagnostics();
     }
     async function open(url, kind, streamData, selectedServer) {
-        const plugin = getPlugin();
-        if (!plugin || typeof plugin.open !== 'function') {
-            throw new Error('مشغل SHERIF PLAYER غير متاح على هذا الجهاز');
-        }
-        const servers = collectServers(streamData);
         try {
+            const plugin = getPlugin();
+            if (!plugin || typeof plugin.open !== 'function') {
+                throw new Error('دالة فتح SHERIF PLAYER غير متاحة في إضافة Android.');
+            }
+            const servers = collectServers(streamData);
             await plugin.open({
-            url: String(url),
-            kind: String(kind || "file"),
-            serversJson: JSON.stringify(servers),
+                url: String(url),
+                kind: String(kind || "file"),
+                serversJson: JSON.stringify(servers),
                 selectedServer: String(selectedServer || '')
             });
             return true;
         } catch (error) {
+            const message = error && error.message ? error.message : String(error);
+            showError('تعذر فتح المشغل: ' + message);
             await logEvent('JS_OPEN_PLAYER_ERROR', error && (error.stack || error.message) || String(error));
             throw error;
         }
@@ -144,7 +170,8 @@
         canPlay: canPlay,
         open: open,
         logEvent: logEvent,
-        exportDiagnostics: exportDiagnostics
+        exportDiagnostics: exportDiagnostics,
+        showError: showError
     });
     window.addEventListener('error', function (event) {
         logEvent('WEBVIEW_JS_ERROR', (event.message || 'JavaScript error') + ' at ' + (event.filename || '') + ':' + (event.lineno || 0));
@@ -153,5 +180,21 @@
         const reason = event.reason;
         logEvent('WEBVIEW_PROMISE_REJECTION', reason && (reason.stack || reason.message) || String(reason));
     });
+    // Verify the native plugin after Capacitor has injected its bridge scripts.
+    window.addEventListener('load', function () {
+        if (!isAndroidNative()) return;
+        try {
+            const plugin = getPlugin();
+            if (!plugin || typeof plugin.open !== 'function') {
+                throw new Error('إضافة ChicoZaaPlayer لا تحتوي على دالة open.');
+            }
+            console.info('[ChicoZaa] Native player bridge ready.');
+        } catch (error) {
+            const message = error && error.message ? error.message : String(error);
+            console.error('[ChicoZaa] Native player bridge unavailable:', error);
+            showError('مشغل SHERIF PLAYER غير متصل: ' + message);
+        }
+    }, { once: true });
+
     installDiagnosticsShortcut();
 })(window);
