@@ -19,6 +19,55 @@ activity = (JAVA_SOURCE / "PlayerActivity.kt").read_text(encoding="utf-8")
 activity = activity.replace("package com.sherifto.sherifplayer.player", "package com.sherifto4.chicozaatv", 1)
 activity = activity.replace("com.sherifto.sherifplayer", "com.sherifto4.chicozaatv")
 activity = activity.replace("class PlayerActivity :", "class ChicoZaaPlayerActivity :", 1)
+# Keep Embed playback inside the SHERIF PLAYER Activity rather than falling
+# back to ChicoZaa's legacy HTML/Plyr player.
+activity = activity.replace(
+    "import android.widget.TextView",
+    "import android.widget.TextView\\nimport android.webkit.WebView\\nimport android.webkit.WebViewClient\\nimport android.webkit.WebChromeClient",
+    1
+)
+activity = activity.replace(
+    "    private lateinit var playerView: PlayerView",
+    "    private lateinit var playerView: PlayerView\\n    private var embedWebView: WebView? = null",
+    1
+)
+embed_mode = """        if (intent.getStringExtra("chicozaa_stream_kind") == "embed") {
+            val embed = WebView(this).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.loadsImagesAutomatically = true
+                webViewClient = WebViewClient()
+                webChromeClient = WebChromeClient()
+            }
+            embedWebView = embed
+            setContentView(embed)
+            val target = intent.dataString
+            if (!target.isNullOrBlank()) embed.loadUrl(target)
+            return
+        }
+        setContentView(R.layout.activity_player)"""
+if activity.count("setContentView(R.layout.activity_player)") != 1:
+    raise SystemExit("Could not safely locate SHERIF PLAYER Activity content setup.")
+activity = activity.replace("        setContentView(R.layout.activity_player)", embed_mode, 1)
+back_mode = """    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed() {
+        val web = embedWebView
+        if (web != null && web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        embedWebView?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }
+        embedWebView = null
+        super.onDestroy()
+    }
+
+"""
+if "    override fun onStart() {" not in activity:
+    raise SystemExit("Could not locate SHERIF PLAYER Activity lifecycle insertion point.")
+activity = activity.replace("    override fun onStart() {", back_mode + "    override fun onStart() {", 1)
+if "chicozaa_stream_kind" not in activity or "embedWebView" not in activity:
+    raise SystemExit("SHERIF PLAYER Embed Activity adaptation failed.")
 if "class ChicoZaaPlayerActivity :" not in activity or "package com.sherifto4.chicozaatv" not in activity:
     raise SystemExit("Could not safely adapt the upstream SHERIF PLAYER Activity.")
 (JAVA_TARGET / "ChicoZaaPlayerActivity.kt").write_text(activity, encoding="utf-8")
