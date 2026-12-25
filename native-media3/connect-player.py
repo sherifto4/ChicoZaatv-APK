@@ -91,6 +91,16 @@ html, video_removed = re.subn(
 if video_removed != 1:
     raise SystemExit("Could not safely remove the legacy HTML5 video element from Android.")
 
+# Remove the legacy Plyr stylesheet too; it is retained only for browser builds.
+html, plyr_css_removed = re.subn(
+    r'\s*<link rel="stylesheet" href="https://cdn\\.jsdelivr\\.net/npm/plyr@[^"]+/dist/plyr\\.css"\\s*/>',
+    '',
+    html,
+    count=1,
+)
+if plyr_css_removed != 1:
+    raise SystemExit("Could not safely remove the legacy Plyr stylesheet from Android.")
+
 embed_marker = "            try {\n                if (kind === 'embed') {"
 if html.count(embed_marker) != 1:
     raise SystemExit("Could not safely identify the original Embed section.")
