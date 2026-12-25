@@ -181,17 +181,17 @@ app_text = app_gradle.read_text(encoding="utf-8")
 if "androidx.media3:media3-exoplayer" not in app_text:
     if app_gradle.suffix == ".kts":
         media_dependencies = """
-    implementation("androidx.media3:media3-exoplayer:1.5.1")
-    implementation("androidx.media3:media3-ui:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
 """
     else:
         media_dependencies = """
-    implementation "androidx.media3:media3-exoplayer:1.5.1"
-    implementation "androidx.media3:media3-ui:1.5.1"
-    implementation "androidx.media3:media3-exoplayer-hls:1.5.1"
-    implementation "androidx.media3:media3-exoplayer-dash:1.5.1"
+    implementation "androidx.media3:media3-exoplayer:1.11.1"
+    implementation "androidx.media3:media3-ui:1.11.1"
+    implementation "androidx.media3:media3-exoplayer-hls:1.11.1"
+    implementation "androidx.media3:media3-exoplayer-dash:1.11.1"
 """
 
     app_text = insert_into_block(
@@ -210,19 +210,19 @@ app_text = app_gradle.read_text(encoding="utf-8")
 if "androidx.media3:media3-session" not in app_text:
     if app_gradle.suffix == ".kts":
         extra_dependencies = """
-    implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("androidx.activity:activity-ktx:1.8.2")
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("com.google.android.material:material:1.11.0")
-    implementation("androidx.media3:media3-session:1.5.1")
+    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("androidx.activity:activity-ktx:1.11.0")
+    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("com.google.android.material:material:1.13.0")
+    implementation("androidx.media3:media3-session:1.11.1")
 """
     else:
         extra_dependencies = """
-    implementation "androidx.appcompat:appcompat:1.6.1"
-    implementation "androidx.activity:activity-ktx:1.8.2"
-    implementation "androidx.core:core-ktx:1.12.0"
-    implementation "com.google.android.material:material:1.11.0"
-    implementation "androidx.media3:media3-session:1.5.1"
+    implementation "androidx.appcompat:appcompat:1.7.1"
+    implementation "androidx.activity:activity-ktx:1.11.0"
+    implementation "androidx.core:core-ktx:1.17.0"
+    implementation "com.google.android.material:material:1.13.0"
+    implementation "androidx.media3:media3-session:1.11.1"
 """
     app_text = insert_into_block(app_text, "dependencies", extra_dependencies)
     app_gradle.write_text(app_text, encoding="utf-8")
