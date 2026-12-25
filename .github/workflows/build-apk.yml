@@ -25,11 +25,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify cross-repository access token
+        env:
+          PLAYER_SYNC_TOKEN: ${{ secrets.CHICOZAA_SYNC_TOKEN }}
+        run: |
+          if [ -z "$PLAYER_SYNC_TOKEN" ]; then
+            echo "::error::Add CHICOZAA_SYNC_TOKEN in ChicoZaa repository Actions secrets. It must read SHERIF_PLAYER and write dispatch events to ChicoZaa."
+            exit 1
+          fi
+
       - name: Checkout latest SHERIF PLAYER source
         uses: actions/checkout@v4
         with:
           repository: sherifto4/SHERIF_PLAYER
           ref: main
+          token: ${{ secrets.CHICOZAA_SYNC_TOKEN }}
           path: sherif-player-source
 
       - name: Setup Node.js
