@@ -93,7 +93,7 @@ if video_removed != 1:
 
 # Remove the legacy Plyr stylesheet too; it is retained only for browser builds.
 html, plyr_css_removed = re.subn(
-    r'\s*<link rel="stylesheet" href="https://cdn\\.jsdelivr\\.net/npm/plyr@[^"]+/dist/plyr\\.css"\\s*/>',
+    r'\s*<link rel="stylesheet" href="https://cdn\.jsdelivr\.net/npm/plyr@[^"]+/dist/plyr\.css"\s*/>',
     '',
     html,
     count=1,
