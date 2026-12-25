@@ -26,12 +26,45 @@
             return parsed.protocol === 'http:' || parsed.protocol === 'https:';
         } catch (_error) { return false; }
     }
-    async function open(url, kind) {
+    const SERVER_DEFINITIONS = [
+        ['url', 'الأساسي'],
+        ['hd', 'HD'],
+        ['sd', 'SD'],
+        ['low', 'Low'],
+        ['backup1', 'احتياطي 1'],
+        ['backup2', 'احتياطي 2']
+    ];
+    function detectKind(value) {
+        try {
+            const parsed = new URL(String(value), window.location.href);
+            const path = parsed.pathname.toLowerCase();
+            if (/\\.m3u8$/.test(path)) return 'hls';
+            if (/\\.mpd$/.test(path)) return 'dash';
+            if (/\\.(mp4|m4v|mov|webm|ogv|ogg|mp3|m4a|aac|ts)$/.test(path)) return 'file';
+            if (/\\/(embed|player|video)\\//.test(path) || /[?&](embed|iframe)=true(?:&|$)/i.test(parsed.search)) return 'embed';
+            return 'file';
+        } catch (_error) { return 'file'; }
+    }
+    function collectServers(streamData) {
+        if (!streamData || typeof streamData !== 'object') return [];
+        return SERVER_DEFINITIONS.map(([key, label]) => {
+            const value = streamData[key];
+            if (typeof value !== 'string' || !/^https?:\\/\\//i.test(value.trim())) return null;
+            return { key, label, url: value.trim(), kind: detectKind(value) };
+        }).filter(Boolean);
+    }
+    async function open(url, kind, streamData, selectedServer) {
         const plugin = getPlugin();
         if (!plugin || typeof plugin.open !== 'function') {
             throw new Error('مشغل SHERIF PLAYER غير متاح على هذا الجهاز');
         }
-        await plugin.open({ url: String(url), kind: String(kind || "file") });
+        const servers = collectServers(streamData);
+        await plugin.open({
+            url: String(url),
+            kind: String(kind || "file"),
+            serversJson: JSON.stringify(servers),
+            selectedServer: String(selectedServer || '')
+        });
         return true;
     }
     window.ChicoZaaNativePlayer = Object.freeze({
