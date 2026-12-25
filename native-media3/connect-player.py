@@ -53,7 +53,7 @@ native_hook = """            try {
                     window.ChicoZaaNativePlayer.canPlay(url, kind)
                 ) {
                     try {
-                        await window.ChicoZaaNativePlayer.open(url, kind);
+                        await window.ChicoZaaNativePlayer.open(url, kind, currentStream, serverKey);
                         hideSpinner();
                         // Restore the ChicoZaa channel list underneath the native Activity.
                         // This prevents a black WebView player overlay when the user presses Back.
