@@ -123,9 +123,9 @@ root_text = re.sub(
     root_text
 )
 root_text = re.sub(
-    r"(com\\.android\\.application.{0,50}?version\\s+)[0-9.]+",
-    r"\\g<1>8.13.2",
-    root_text
+    r"(com\.android\.application.{0,50}?version\s+['\"]?)[0-9.]+",
+    r"\g<1>8.13.2",
+    root_text,
 )
 root_gradle.write_text(root_text, encoding="utf-8")
 
