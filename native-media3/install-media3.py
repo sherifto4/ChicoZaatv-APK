@@ -136,28 +136,28 @@ for gradle_file in gradle_files:
     upgraded = gradle_text
 
     upgraded = re.sub(
-        r"(?m)(kotlin_version\\s*=\\s*['\"])[^'\"]+(['\"])",
-        r"\\g<1>" + KOTLIN_VERSION + r"\\g<2>",
+        r"(?m)(kotlin_version\s*=\s*['\"])[^'\"]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
         upgraded,
     )
     upgraded = re.sub(
-        r"(?m)(kotlinVersion\\s*=\\s*['\"])[^'\"]+(['\"])",
-        r"\\g<1>" + KOTLIN_VERSION + r"\\g<2>",
+        r"(?m)(kotlinVersion\s*=\s*['\"])[^'\"]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
         upgraded,
     )
     upgraded = re.sub(
-        r"(org\\.jetbrains\\.kotlin:kotlin-gradle-plugin:)[0-9.]+",
-        r"\\g<1>" + KOTLIN_VERSION,
+        r"(org\.jetbrains\.kotlin:kotlin-gradle-plugin:)[0-9.]+",
+        r"\g<1>" + KOTLIN_VERSION,
         upgraded,
     )
     upgraded = re.sub(
-        r"(id\\s*\\(?\\s*['\"]org\\.jetbrains\\.kotlin\\.android['\"]\\)?\\s+version\\s+['\"])[^'\"]+(['\"])",
-        r"\\g<1>" + KOTLIN_VERSION + r"\\g<2>",
+        r"(id\s*\(?\s*['\"]org\.jetbrains\.kotlin\.android['\"]\)?\s+version\s+['\"])[^'\"]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
         upgraded,
     )
     upgraded = re.sub(
-        r"(id\\s*\\(?\\s*['\"]kotlin-android['\"]\\)?\\s+version\\s+['\"])[^'\"]+(['\"])",
-        r"\\g<1>" + KOTLIN_VERSION + r"\\g<2>",
+        r"(id\s*\(?\s*['\"]kotlin-android['\"]\)?\s+version\s+['\"])[^'\"]+(['\"])",
+        r"\g<1>" + KOTLIN_VERSION + r"\g<2>",
         upgraded,
     )
 
@@ -168,7 +168,7 @@ for gradle_file in gradle_files:
 for gradle_file in gradle_files:
     gradle_text = gradle_file.read_text(encoding="utf-8")
     declarations = re.findall(
-        r"(?:org\\.jetbrains\\.kotlin\\.android|kotlin-android)[^\\n]{0,100}?version\\s+['\"]([0-9.]+)['\"]",
+        r"(?:org\.jetbrains\.kotlin\.android|kotlin-android)[^\n]{0,100}?version\s+['\"]([0-9.]+)['\"]",
         gradle_text,
     )
     if any(version != KOTLIN_VERSION for version in declarations):
