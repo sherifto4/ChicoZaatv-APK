@@ -41,15 +41,14 @@ script_tag = '<script src="./chicozaa-native-player.js"></script>\n'
 if "chicozaa-native-player.js" not in html:
     html = html[:script_open] + script_tag + html[script_open:]
 
-embed_marker = "            try {\n                if (kind === 'embed') {"
+embed_marker = "            try {\n                if (kind === 'embed' && !window.ChicoZaaNativePlayer?.isAndroidNative()) {"
 if html.count(embed_marker) != 1:
     raise SystemExit("Could not safely identify the original Embed section.")
 
 native_hook = """            try {
-                // Direct media is handled only by the integrated SHERIF PLAYER.
-                // Embed pages remain in ChicoZaa WebView; they are not media streams.
+                // Every selected channel opens inside the SHERIF PLAYER Activity.
+                // Direct streams use Media3; Embed pages use the Activity-owned WebView.
                 if (
-                    kind !== 'embed' &&
                     window.ChicoZaaNativePlayer &&
                     window.ChicoZaaNativePlayer.canPlay(url, kind)
                 ) {
