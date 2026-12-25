@@ -23,7 +23,7 @@ activity = activity.replace("class PlayerActivity :", "class ChicoZaaPlayerActiv
 # back to ChicoZaa's legacy HTML/Plyr player.
 activity = activity.replace(
     "import android.widget.TextView",
-    "import android.widget.TextView\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nimport android.webkit.WebChromeClient\nimport org.json.JSONArray",
+    "import android.widget.TextView\nimport android.webkit.WebView\nimport android.webkit.WebViewClient\nimport android.webkit.WebChromeClient\nimport android.webkit.WebResourceRequest\nimport android.webkit.WebResourceError\nimport org.json.JSONArray",
     1
 )
 activity = activity.replace(
