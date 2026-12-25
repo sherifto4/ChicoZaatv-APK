@@ -277,9 +277,10 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
         updateFavoriteButton()
         val controller = player ?: return
         val path = (uri.lastPathSegment ?: uri.toString()).substringBefore('?').lowercase()
+        val requestedKind = intent.getStringExtra(EXTRA_MIME_TYPE)
         val mime = when {
-            path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
-            path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD
+            requestedKind == "hls" || path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+            requestedKind == "dash" || path.endsWith(".mpd") || intent.type == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD
             intent.type == MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_M3U8
             intent.type?.startsWith("audio/") == true -> intent.type
             intent.type?.startsWith("video/") == true -> intent.type
@@ -1136,5 +1137,6 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
     }
     companion object {
         const val EXTRA_URL = "chicozaa_media_url"
+        const val EXTRA_MIME_TYPE = "chicozaa_media_kind"
     }
 }
