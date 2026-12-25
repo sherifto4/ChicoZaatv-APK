@@ -45,7 +45,7 @@ activity = activity.replace(
 )
 activity = activity.replace(
     "        val mime = when {",
-    """        val requestedKind = kindOverride ?: intent.getStringExtra("chicozaa_stream_kind") ?: intent.getStringExtra(EXTRA_MIME_TYPE)
+    """        val requestedKind = kindOverride ?: intent.getStringExtra("chicozaa_stream_kind") ?: "file"
         val detectedMime = contentResolver.getType(uri) ?: intent.type
         val mime = when {""",
     1
