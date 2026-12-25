@@ -1188,7 +1188,7 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
             });
             clearPlaybackControlsTimer();
             if (!forceVisible && player && !player.paused && !player.ended) {
-                playerControlsTimeout = setTimeout(hidePlaybackControls, 3000);
+                playerControlsTimeout = setTimeout(hidePlaybackControls, 7000);
             }
         }
 
@@ -1198,7 +1198,7 @@ body {padding-top:148px!important;padding-bottom:calc(92px + env(safe-area-inset
                 return;
             }
             clearPlaybackControlsTimer();
-            playerControlsTimeout = setTimeout(hidePlaybackControls, 3000);
+            playerControlsTimeout = setTimeout(hidePlaybackControls, 7000);
         }
 
         function hidePlaybackControls() {
