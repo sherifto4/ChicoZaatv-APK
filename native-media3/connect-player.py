@@ -67,6 +67,18 @@ native_hook = """            try {
                     }
                 }
 
+                // Fail closed on Android: never show ChicoZaa's legacy HTML/Plyr player.
+                // If the native bridge is unavailable, return to the channel list instead.
+                if (
+                    window.ChicoZaaNativePlayer &&
+                    window.ChicoZaaNativePlayer.isAndroidNative()
+                ) {
+                    console.error('SHERIF PLAYER bridge rejected this stream; legacy player is disabled on Android.');
+                    hideSpinner();
+                    goBack();
+                    return;
+                }
+
                 if (kind === 'embed') {"""
 html = html.replace(embed_marker, native_hook, 1)
 
