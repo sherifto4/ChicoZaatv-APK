@@ -41,7 +41,7 @@ script_tag = '<script src="./chicozaa-native-player.js"></script>\n'
 if "chicozaa-native-player.js" not in html:
     html = html[:script_open] + script_tag + html[script_open:]
 
-embed_marker = "            try {\n                if (kind === 'embed' && !window.ChicoZaaNativePlayer?.isAndroidNative()) {"
+embed_marker = "            try {\n                if (kind === 'embed') {"
 if html.count(embed_marker) != 1:
     raise SystemExit("Could not safely identify the original Embed section.")
 
