@@ -348,7 +348,7 @@ activity = activity.replace(
 if "onPlayerError" in activity:
     activity = re.sub(
         r"(override fun onPlayerError\(error: PlaybackException\)\s*\{)",
-        r'\1\n                        ChicoZaaDiagnostics.log(this@ChicoZaaPlayerActivity, "MEDIA3_PLAYBACK_ERROR", "code=" + error.errorCode + "; name=" + error.errorCodeName, error)',
+        r'''\1\n                        val httpError = generateSequence(error as Throwable?) { it.cause }\n                            .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()\n                            .firstOrNull()\n                        val failedUri = httpError?.dataSpec?.uri\n                        val safeRequest = failedUri?.let { "\${it.scheme}://\${it.host}\${it.path.orEmpty()}" } ?: "unknown"\n                        ChicoZaaDiagnostics.log(this@ChicoZaaPlayerActivity, "MEDIA3_PLAYBACK_ERROR", "code=" + error.errorCode + "; name=" + error.errorCodeName + "; message=" + error.message + "; httpStatus=" + (httpError?.responseCode ?: "n/a") + "; request=" + safeRequest, error)''' ,
         activity,
         count=1,
     )
