@@ -241,7 +241,7 @@ activity = activity.replace(
     '        val requestedKind = kindOverride ?: intent.getStringExtra("chicozaa_stream_kind") ?: intent.getStringExtra(EXTRA_MIME_TYPE)',
     1,
 )
-if "chicozaa_stream_kind" not in activity or "embedWebView" not in activity:
+if 'currentStreamKind == "embed"' not in activity or "embedWebView" not in activity:
     raise SystemExit("SHERIF PLAYER Embed Activity adaptation failed.")
 if "class ChicoZaaPlayerActivity :" not in activity or "package com.sherifto4.chicozaatv" not in activity:
     raise SystemExit("Could not safely adapt the upstream SHERIF PLAYER Activity.")
