@@ -522,7 +522,7 @@ main_activity.write_text(main_text, encoding="utf-8")
 # Never overwrite the upstream player screen with a local approximation.
 # ChicoZaa has its own Activity theme name; keep upstream player styles intact.
 (RES / "values" / "chicozaa_player_theme.xml").write_text(r'''<resources>
-    <style name="ChicoZaaPlayerTheme" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="ChicoZaaPlayerTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">#E50914</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorSecondary">#FF2438</item>
