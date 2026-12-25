@@ -17,7 +17,7 @@ class ChicoZaaPlayerPlugin : Plugin() {
         val url = call.getString("url")?.trim()
         val streamKind = call.getString("kind")?.trim()?.lowercase() ?: "file"
 
-        if (streamKind !in setOf("hls", "dash", "file")) {
+        if (streamKind !in setOf("hls", "dash", "file", "embed")) {
             call.reject("نوع البث غير مدعوم")
             return
         }
@@ -42,6 +42,7 @@ class ChicoZaaPlayerPlugin : Plugin() {
                 ChicoZaaPlayerActivity::class.java
             ).apply {
                 setDataAndType(Uri.parse(url), mimeType)
+                putExtra("chicozaa_stream_kind", streamKind)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
