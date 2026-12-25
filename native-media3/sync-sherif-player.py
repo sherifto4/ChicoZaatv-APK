@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import shutil
 
 ROOT = Path("sherif-player-source/app/src/main")
@@ -35,9 +36,21 @@ shutil.copy2(RES_SOURCE / "layout/activity_player.xml", RES_TARGET / "layout/act
 # Copy the exact upstream player styles and every drawable used by the native
 # player screen/service. Do not recreate or approximate the original layout.
 (RES_TARGET / "values").mkdir(parents=True, exist_ok=True)
-shutil.copy2(
-    RES_SOURCE / "values/styles.xml",
-    RES_TARGET / "values/sherif_player_styles.xml"
+upstream_styles = (RES_SOURCE / "values/styles.xml").read_text(encoding="utf-8")
+# AppTheme already belongs to Capacitor/ChicoZaa. Import only the original
+# SHERIF PLAYER control styles to avoid a duplicate Android resource name.
+upstream_styles, removed_app_theme = re.subn(
+    r'<style\\s+name="AppTheme"\\b.*?</style>',
+    "",
+    upstream_styles,
+    count=1,
+    flags=re.S,
+)
+if removed_app_theme != 1:
+    raise SystemExit("Could not isolate SHERIF PLAYER control styles from AppTheme.")
+(RES_TARGET / "values/sherif_player_styles.xml").write_text(
+    upstream_styles,
+    encoding="utf-8"
 )
 
 for name in (
