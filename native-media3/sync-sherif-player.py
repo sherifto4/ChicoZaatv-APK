@@ -52,4 +52,17 @@ for name in (
         raise SystemExit(f"Missing upstream SHERIF PLAYER drawable: {source}")
     shutil.copy2(source, RES_TARGET / "drawable" / name)
 
+required = (
+    RES_TARGET / "layout" / "activity_player.xml",
+    RES_TARGET / "values" / "sherif_player_styles.xml",
+    RES_TARGET / "drawable" / "bg_category_normal.xml",
+    RES_TARGET / "drawable" / "bg_category_selected.xml",
+    RES_TARGET / "drawable" / "bg_player_glass_control.xml",
+    RES_TARGET / "drawable" / "bg_reference_tool_circle.xml",
+    RES_TARGET / "drawable" / "ic_notification_close.xml",
+)
+for resource in required:
+    if not resource.is_file():
+        raise SystemExit(f"SHERIF PLAYER integration is incomplete; missing {resource}")
+
 print("Synced the exact SHERIF_PLAYER Activity, service, original layout, styles and required drawables.")
