@@ -374,7 +374,7 @@ else:
     ):
         if attr in tag:
             tag = re.sub(
-                rf'\\b{re.escape(attr)}="[^"]*"',
+                re.escape(attr) + r'="[^"]*"',
                 f'{attr}="{value}"',
                 tag,
                 count=1,
@@ -385,9 +385,9 @@ else:
     # Always replace the theme, even if a previous installer pass inserted
     # Android's non-AppCompat Theme.Material.NoActionBar value.
     theme_attr = 'android:theme'
-    if re.search(rf'\\b{re.escape(theme_attr)}="[^"]*"', tag):
+    if re.search(re.escape(theme_attr) + r'="[^"]*"', tag):
         tag = re.sub(
-            rf'\\b{re.escape(theme_attr)}="[^"]*"',
+            re.escape(theme_attr) + r'="[^"]*"',
             'android:theme="@style/ChicoZaaPlayerTheme"',
             tag,
             count=1,
