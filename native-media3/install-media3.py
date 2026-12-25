@@ -106,13 +106,13 @@ root_text = root_gradle.read_text(encoding="utf-8")
 # SHERIF PLAYER uses current AndroidX/Media3 artifacts that require AGP 8.9.1+.
 # Capacitor 6 initially generates AGP 8.2.1, so align the generated build toolchain.
 root_text = re.sub(
-    r"(com\\.android\\.tools\\.build:gradle:)[0-9.]+",
-    r"\\g<1>8.9.1",
+    r"(com\.android\.tools\.build:gradle:)[0-9.]+",
+    r"\g<1>8.9.1",
     root_text
 )
 root_text = re.sub(
-    r"(com\\.android\\.application['\\\"]?\\s+version\\s+['\\\"])[0-9.]+",
-    r"\\g<1>8.9.1",
+    r"(com\.android\.application['\"]?\s+version\s+['\"])[0-9.]+",
+    r"\g<1>8.9.1",
     root_text
 )
 root_gradle.write_text(root_text, encoding="utf-8")
@@ -122,8 +122,8 @@ if not wrapper.is_file():
     raise SystemExit("Gradle wrapper properties were not found.")
 wrapper_text = wrapper.read_text(encoding="utf-8")
 wrapper_text, wrapper_count = re.subn(
-    r"distributionUrl=.*gradle-[0-9.]+-(?:all|bin)\\.zip",
-    "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11.1-bin.zip",
+    r"distributionUrl=.*gradle-[0-9.]+-(?:all|bin)\.zip",
+    r"distributionUrl=https\://services.gradle.org/distributions/gradle-8.11.1-bin.zip",
     wrapper_text
 )
 if wrapper_count != 1:
