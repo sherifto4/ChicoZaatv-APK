@@ -537,6 +537,21 @@ else:
 
 main_activity.write_text(main_text, encoding="utf-8")
 
+# Fail the build if the custom Capacitor plugin is not registered before
+# BridgeActivity creates its native bridge. A compiled Activity alone is not enough.
+expected_registration = (
+    "registerPlugin(ChicoZaaPlayerPlugin.class)"
+    if main_activity.suffix == ".java"
+    else "registerPlugin(ChicoZaaPlayerPlugin::class.java)"
+)
+if expected_registration not in main_text:
+    raise SystemExit("ChicoZaaPlayerPlugin registration is missing from MainActivity.")
+super_on_create = main_text.find("super.onCreate")
+registration_position = main_text.find(expected_registration)
+if super_on_create < 0 or registration_position < 0 or registration_position > super_on_create:
+    raise SystemExit("ChicoZaaPlayerPlugin must be registered before super.onCreate().")
+
+
 # Use the exact upstream layout/resources copied by sync-sherif-player.py.
 # Never overwrite the upstream player screen with a local approximation.
 # ChicoZaa has its own Activity theme name; keep upstream player styles intact.

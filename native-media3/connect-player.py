@@ -21,10 +21,11 @@ if removed != 1:
 initialize_marker = "            initializePlayer();"
 if html.count(initialize_marker) != 1:
     raise SystemExit("Could not safely identify the legacy player initialization.")
-native_initialize = """            // Android uses SHERIF PLAYER (Media3) exclusively for direct media.
-            // Browser builds retain their existing web player.
-            if (!(window.ChicoZaaNativePlayer &&
-                  window.ChicoZaaNativePlayer.isAndroidNative())) {
+native_initialize = """            // Android is identified by the build marker, not by whether the bridge loaded.
+            // This prevents a missing bridge from silently initializing the removed HTML player.
+            if (!(window.__CHICOZAA_ANDROID_APP__ === true ||
+                  (window.ChicoZaaNativePlayer &&
+                   window.ChicoZaaNativePlayer.isAndroidNative()))) {
                 initializePlayer();
             }"""
 html = html.replace(initialize_marker, native_initialize, 1)
@@ -33,28 +34,44 @@ play_stream_marker = "async function playStream(streamData) {"
 if html.count(play_stream_marker) != 1:
     raise SystemExit("Could not safely identify playStream.")
 native_play_stream = """async function playStream(streamData) {
-            // On Android, do not reveal or initialize the legacy HTML player even briefly.
-            // Keep the channel list underneath and open the original SHERIF PLAYER Activity.
-            if (window.ChicoZaaNativePlayer && window.ChicoZaaNativePlayer.isAndroidNative()) {
-                // Android has no HTML video player. Open SHERIF PLAYER directly,
-                // before touching the legacy player container or its <video> element.
-                // Keep the channel list intact underneath the native Activity.
-                // The Android build has no legacy HTML player to clean up.
-                const lastWorkingServer = localStorage.getItem('lastWorkingServer_' + streamData.name) || 'url';
+            // Android is identified independently from the JS plugin bridge.
+            // Never fall through to the removed HTML player on Android.
+            if (window.__CHICOZAA_ANDROID_APP__ === true ||
+                (window.ChicoZaaNativePlayer && window.ChicoZaaNativePlayer.isAndroidNative())) {
+                const reportNativeLaunchError = (message) => {
+                    console.error('[ChicoZaa native player]', message);
+                    let notice = document.getElementById('chicozaa-native-launch-error');
+                    if (!notice) {
+                        notice = document.createElement('div');
+                        notice.id = 'chicozaa-native-launch-error';
+                        notice.style.cssText = 'position:fixed;z-index:2147483647;left:16px;right:16px;top:18%;padding:16px;border:1px solid #ff5252;border-radius:14px;background:#171717;color:#fff;text-align:center;font: bold 14px/1.6 sans-serif;box-shadow:0 8px 30px #000b';
+                        document.body.appendChild(notice);
+                    }
+                    notice.textContent = message;
+                    notice.style.display = 'block';
+                };
+                if (!window.ChicoZaaNativePlayer) {
+                    reportNativeLaunchError('تعذر تحميل جسر SHERIF PLAYER داخل التطبيق. أعد فتح التطبيق وأرسل تقرير الأخطاء.');
+                    return;
+                }
+                if (!streamData || typeof streamData !== 'object') {
+                    reportNativeLaunchError('بيانات القناة غير صالحة.');
+                    return;
+                }
+                const lastWorkingServer = localStorage.getItem('lastWorkingServer_' + (streamData.name || '')) || 'url';
                 const firstServer = lastWorkingServer in streamData && isValidUrl(streamData[lastWorkingServer])
                     ? lastWorkingServer
                     : serverOrder.find(key => streamData[key] && isValidUrl(streamData[key]));
                 if (!firstServer) {
-                    console.error('This channel has no valid configured stream URL.');
+                    reportNativeLaunchError('القناة لا تحتوي على رابط بث صالح في بياناتها.');
                     return;
                 }
                 const url = streamData[firstServer];
                 const kind = getStreamKind(url);
                 try {
                     await window.ChicoZaaNativePlayer.open(url, kind, streamData, firstServer);
-                    // Do not call legacy goBack()/cleanupPlayer after opening the native Activity.
                 } catch (nativeError) {
-                    console.error('SHERIF PLAYER could not be opened:', nativeError);
+                    reportNativeLaunchError('تعذر فتح المشغل: ' + (nativeError && nativeError.message ? nativeError.message : String(nativeError)));
                 }
                 return;
             }
@@ -124,10 +141,14 @@ native_hook = """            try {
                 // Fail closed on Android: never show ChicoZaa's legacy HTML/Plyr player.
                 // If the native bridge is unavailable, return to the channel list instead.
                 if (
-                    window.ChicoZaaNativePlayer &&
-                    window.ChicoZaaNativePlayer.isAndroidNative()
+                    window.__CHICOZAA_ANDROID_APP__ === true ||
+                    (window.ChicoZaaNativePlayer && window.ChicoZaaNativePlayer.isAndroidNative())
                 ) {
-                    console.error('SHERIF PLAYER bridge rejected this stream; legacy player is disabled on Android.');
+                    const message = 'تعذر فتح SHERIF PLAYER. لن يتم تشغيل المشغل القديم على Android.';
+                    console.error(message, { url: url, kind: kind });
+                    if (window.ChicoZaaNativePlayer && window.ChicoZaaNativePlayer.showError) {
+                        window.ChicoZaaNativePlayer.showError(message);
+                    }
                     hideSpinner();
                     return;
                 }
