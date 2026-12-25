@@ -82,7 +82,7 @@ if "chicozaa-native-player.js" not in html:
 # Remove the HTML5 video element itself from Android. Leaving controls on this
 # element lets WebView render its own legacy playback UI when native routing fails.
 html, video_removed = re.subn(
-    r'<video\\b(?=[^>]*\\bid="player")[^>]*>\\s*</video>',
+    r'<video\b(?=[^>]*\bid="player")[^>]*>\s*</video>',
     '',
     html,
     count=1,
