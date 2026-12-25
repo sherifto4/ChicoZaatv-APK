@@ -32,7 +32,24 @@ if "package com.sherifto4.chicozaatv" not in service:
 (RES_TARGET / "layout").mkdir(parents=True, exist_ok=True)
 shutil.copy2(RES_SOURCE / "layout/activity_player.xml", RES_TARGET / "layout/activity_player.xml")
 (RES_TARGET / "drawable").mkdir(parents=True, exist_ok=True)
-for name in ("bg_category_normal.xml", "bg_category_selected.xml"):
-    shutil.copy2(RES_SOURCE / "drawable" / name, RES_TARGET / "drawable" / name)
+# Copy the exact upstream player styles and every drawable used by the native
+# player screen/service. Do not recreate or approximate the original layout.
+(RES_TARGET / "values").mkdir(parents=True, exist_ok=True)
+shutil.copy2(
+    RES_SOURCE / "values/styles.xml",
+    RES_TARGET / "values/sherif_player_styles.xml"
+)
 
-print("Synced current SHERIF_PLAYER/main native player code and layout into ChicoZaa.")
+for name in (
+    "bg_category_normal.xml",
+    "bg_category_selected.xml",
+    "bg_player_glass_control.xml",
+    "bg_reference_tool_circle.xml",
+    "ic_notification_close.xml",
+):
+    source = RES_SOURCE / "drawable" / name
+    if not source.is_file():
+        raise SystemExit(f"Missing upstream SHERIF PLAYER drawable: {source}")
+    shutil.copy2(source, RES_TARGET / "drawable" / name)
+
+print("Synced the exact SHERIF_PLAYER Activity, service, original layout, styles and required drawables.")
