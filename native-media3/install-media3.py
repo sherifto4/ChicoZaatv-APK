@@ -400,13 +400,14 @@ for permission in (
         manifest_text = manifest_text.replace("<application", permission + "\n    <application", 1)
 
 # SHERIF PLAYER supports existing HTTP as well as HTTPS channel URLs.
-application_tag = re.search(r"<application\b[^>]*>", manifest_text, re.S)
-if not application_tag:
+application_start = manifest_text.find("<application")
+application_end = manifest_text.find(">", application_start)
+if application_start < 0 or application_end < 0:
     raise SystemExit("Could not locate Android application manifest tag.")
-if "android:usesCleartextTraffic=" not in application_tag.group(0):
-    tag = application_tag.group(0)
-    tag = tag[:-1] + ' android:usesCleartextTraffic="true">'
-    manifest_text = manifest_text[:application_tag.start()] + tag + manifest_text[application_tag.end():]
+application_tag = manifest_text[application_start:application_end + 1]
+if "android:usesCleartextTraffic=" not in application_tag:
+    updated_tag = application_tag[:-1] + ' android:usesCleartextTraffic="true">'
+    manifest_text = manifest_text[:application_start] + updated_tag + manifest_text[application_end + 1:]
 
 manifest.write_text(manifest_text, encoding="utf-8")
 
