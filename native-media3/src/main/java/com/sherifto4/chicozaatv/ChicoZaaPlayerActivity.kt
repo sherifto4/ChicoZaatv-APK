@@ -35,6 +35,9 @@ import androidx.core.view.WindowInsetsCompat
 import kotlin.math.min
 import android.widget.Button
 import android.widget.TextView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -58,6 +61,7 @@ import java.io.File
 
 class ChicoZaaPlayerActivity : AppCompatActivity() {
     private lateinit var playerView: PlayerView
+    private var embedWebView: WebView? = null
     private lateinit var feedback: TextView
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var player: MediaController? = null
@@ -125,6 +129,18 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
         }
     }
 
+    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed() {
+        val web = embedWebView
+        if (web != null && web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        embedWebView?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }
+        embedWebView = null
+        super.onDestroy()
+    }
+
     override fun onStart() {
         super.onStart()
         if (!closeReceiverRegistered) {
@@ -151,6 +167,21 @@ class ChicoZaaPlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        if (intent.getStringExtra("chicozaa_stream_kind") == "embed") {
+            val embed = WebView(this).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.loadsImagesAutomatically = true
+                webViewClient = WebViewClient()
+                webChromeClient = WebChromeClient()
+            }
+            embedWebView = embed
+            setContentView(embed)
+            val target = intent.dataString
+            if (!target.isNullOrBlank()) embed.loadUrl(target)
+            return
+        }
         setContentView(R.layout.activity_player)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
